@@ -30,11 +30,9 @@ export function DetailDrawer({
   widthClass,
   className,
 }: DetailDrawerProps) {
-  const width = widthClass ?? "w-[560px] max-w-[90vw]"
-
   return (
     <Sheet open={open} onClose={onClose} side={side}>
-      <div className={cn("flex flex-col h-full", className)}>
+      <div className={cn("flex flex-col h-full", widthClass ?? "w-[560px] max-w-[90vw]", className)}>
         <SheetHeader className="mb-4">
           <SheetTitle>{title}</SheetTitle>
           {description && <SheetDescription>{description}</SheetDescription>}

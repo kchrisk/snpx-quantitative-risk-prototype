@@ -1,5 +1,4 @@
 import * as React from "react"
-import { cn } from "@/lib/utils"
 import { TopBar } from "@/components/app-shell/TopBar"
 import { SideNavigation } from "@/components/navigation/SideNavigation"
 

@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeft, ArrowRight, FileSearch, AlertTriangle, BookOpen, Database } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 type ScenarioDetail = {
   name: string; id: string; domain: string; target: string; scope: string; ruleStatus: string; runStatus: string
@@ -18,21 +18,21 @@ type ScenarioDetail = {
 const SCENARIO_DATA: Record<string, ScenarioDetail> = {
   'R2-S10': {
     id: 'R2-S10', name: '关门前频繁撤回并大幅调价', domain: '交易申报行为', target: '经营主体',
-    scope: '指定交易活动、申报方向和关门前监测窗口', ruleStatus: '待核准', runStatus: '正常',
+    scope: '指定交易活动、申报方向和关门前监测窗口', ruleStatus: '已生效', runStatus: '正常',
     dataUpdateTime: '2026年8月2日 18:00',
     description: '识别经营主体是否在交易关门前较短时间内多次撤回申报，并在重新申报时进行较大幅度调价。系统记录有关操作事实，判断是否达到正式线索生成条件，并为后续核实提供时间线、价格变化和申报记录。',
     logicSteps: ['获取申报和撤回记录', '还原关门前操作过程', '计算撤回次数和调价幅度', '核对适用范围和数据完整性', '按已生效规则判断', '形成监测结果', '达到线索生成条件时生成异常行为线索'],
     keyFacts: [
       { name: '监测时间范围', currentThreshold: '关门前规定时间窗口', status: '已明确' },
-      { name: '撤回次数', currentThreshold: '以当前生效规则为准', status: '待核准' },
-      { name: '调价幅度', currentThreshold: '以当前生效规则为准', status: '待核准' },
-      { name: '条件组合关系', currentThreshold: '时间、次数和幅度共同判断', status: '待核准' },
+      { name: '撤回次数', currentThreshold: '当前生效条件：≥4次', status: '已生效' },
+      { name: '调价幅度', currentThreshold: '当前生效条件：≥30%', status: '已生效' },
+      { name: '条件组合关系', currentThreshold: '时间、次数和幅度共同判断', status: '已生效' },
     ],
     reasonableScenarios: ['交易规则或系统参数临时调整', '系统异常导致重复提交', '经营主体根据公开市场信息正常调整申报', '撤回记录是否属于有效申报', '其他经核实成立的业务原因'],
     comparisonRefs: ['主体自身历史撤回情况', '同场其他主体', '相同交易活动正常水平', '近期市场整体变化'],
     dataRequirements: '主体与交易账号、申报/修改/撤回记录、交易关门时间、申报价格和电量、交易活动及申报方向、系统操作记录、相关市场运行信息',
     dataStatus: { key: '完整', aux: '部分缺失', impact: '不影响撤回次数判断，可能影响操作原因解释' },
-    formalResults: 0, trialResults: 12, clues: 0, entities: 6, recentRunTime: '2026-08-02 18:10',
+    formalResults: 5, trialResults: 1, clues: 2, entities: 6, recentRunTime: '2026-08-02 18:10',
   },
 }
 

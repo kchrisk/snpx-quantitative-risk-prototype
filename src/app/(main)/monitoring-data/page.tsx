@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import Link from 'next/link'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
 
 const DATA_CATEGORIES = ['主体与账号', '交易申报', '成交与出清', '系统访问', '市场运行参考']
 

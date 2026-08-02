@@ -135,7 +135,52 @@ export interface MonitoringResult {
   version: number
   previousVersionId?: string
   evidenceIds: string[]
+  /** 场景专属行为解释数据，用于 D02 结果详情按场景渲染（事件序列/主体对比/持续趋势/访问安全） */
+  behaviorData?: ScenarioBehaviorData
+  /** 试算结果专用：使用的候选规则/试算参数说明 */
+  trialMeta?: { ruleId: string; trialVersion: string; parameterNote: string }
 }
+
+/**
+ * 场景专属行为数据：仅用于解释 D02 中“行为过程”区域。
+ * 只描述监测事实，不包含风险评分、认定结论或处置意见。
+ */
+export type ScenarioBehaviorData =
+  | {
+      kind: '事件序列'
+      /** 申报/修改/撤回/重新申报 等操作按时间排序 */
+      timeline: { time: string; event: string; detail?: string }[]
+      /** 关门时间位置，用于说明事件相对关门的先后 */
+      closingTime?: string
+      /** 是否可形成趋势图（如价格随时间变化） */
+      priceSeries?: { time: string; price: number; unit: string }[]
+    }
+  | {
+      kind: '主体对比'
+      leftLabel: string
+      rightLabel: string
+      /** 十段报价等分段的并排对比 */
+      segments: { seg: string; left: string; right: string; diff: string }[]
+      timeDiff?: string
+      quantityDiff?: string
+      /** 已备案代理或关联关系说明 */
+      relation?: string
+    }
+  | {
+      kind: '持续趋势'
+      series: { date: string; subject: number; market: number }[]
+      unit: string
+      direction: string
+      deviation: string
+    }
+  | {
+      kind: '访问安全'
+      accessTimeline: { time: string; event: string; detail?: string }[]
+      frequency: string
+      unauthorizedCount: number
+      taskMatch: string
+      tempProtection: string[]
+    }
 
 export interface AbnormalBehaviorClue {
   id: string
@@ -159,7 +204,39 @@ export interface AbnormalBehaviorClue {
   relatedClueIds: string[]
   sourceMaterialRef?: string
   regulatoryTransferInfo?: string
+  /** 已掌握的主要事实（结构化，用于 D03 事实与证据区） */
+  facts?: { item: string; detail: string; evidence: string; status: string }[]
+  /** 事实核实问题列表（用于 D03 核实进展与认定前检查） */
+  verificationTasks?: {
+    question: string
+    assignee: string
+    status: '未开始' | '核实中' | '已完成' | '等待材料'
+    conclusion: string
+    evidenceRef?: string
+    nextStep?: string
+  }[]
+  /** 主体说明摘要 */
+  entityStatement?: string
+  /** 全过程记录时间线 */
+  timeline?: { time: string; event: string }[]
+  /** 认定记录（仅已进入认定的线索展示） */
+  recognition?: { result: RecognitionResult; basis: string; personnel: string; date: string }
+  /** 分类处置记录（仅认定为异常行为后展示） */
+  disposal?: { measures: string[]; execution: string; status: string }
+  /** 临时系统保护措施（与正式处置分开，主要用于 R6-S05 等访问类场景） */
+  tempProtection?: { measures: string[]; note: string; reason: string; startTime: string }
+  /** 来源数据更新提示（不自动关闭线索、不自动修改认定） */
+  dataUpdateNotice?: { text: string; reVerifyFacts: string[] }
 }
+
+export type ClueProgressPhase =
+  | '线索形成'
+  | '事实核实'
+  | '异常行为认定'
+  | '分类处置'
+  | '办结归档'
+
+export type CluePhaseStatus = '已完成' | '进行中' | '未开始' | '不适用'
 
 export interface MarketEntity {
   id: string
