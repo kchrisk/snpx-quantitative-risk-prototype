@@ -6,78 +6,88 @@
 
 ## 实施概述
 
-第一阶段低保真Web原型实施完成。建立了符合批准设计的Next.js应用框架，包括12个可访问路由页面、领域模型、确定性Mock数据和业务不变量验证。
+低保真Web原型分两阶段实施。第一阶段建立了符合批准设计的Next.js应用框架（12个可访问路由、领域模型、确定性Mock数据）。第二阶段收口第一阶段遗留问题，并将核心业务链 P02→D01→P03→D02→P04→D03 深化为可连续操作、可解释业务、可用于产品评审的交互原型。
 
-## 已完成内容
+## 第一阶段（已提交：`8bd25c7`）
 
 ### 工程基础
 - Next.js 16.2.12 (App Router) + React 19.2.4 + TypeScript 5.9.3 (strict mode)
 - Tailwind CSS v4 + shadcn/ui 风格组件
 - Recharts 2.15.4 + lucide-react 0.511.0
-- Vitest 3.2.7 (18 tests passing)
+- Vitest 3.2.7
 - pnpm 包管理器
 
-### 全局结构
-- 完整AppShell（顶栏 + 左侧导航）
-- 8个主入口导航（含分组：总体情况、监测分析、线索办理、综合查询）
-- 12个可访问路由（8个列表页 + 4个详情页）
-- 根路由 `/` → `/dashboard` 重定向
+### 遗留问题（第二阶段修复提交 `b159362`）
+- pnpm 11 构建脚本审批：修复 `pnpm-workspace.yaml` 中残留的 `allowBuilds` 占位模板，正确批准 esbuild/sharp/unrs-resolver 构建脚本；移除 package.json 中已废弃的 `pnpm.onlyBuiltDependencies` 字段。
+- Lint：清除全部 20 个未使用 import 警告，达到 0 errors / 0 warnings。
+- Git 工作区：无未跟踪文件，`.next`、`tsconfig.tsbuildinfo` 已在 .gitignore 中。
+- Mock 数据一致性：将 scenarios/results/clues/rules/data-issues 全面对齐 `04_mock_data_contract` §4 批准的 18 个场景（新增 R2-S03、R6-S05，重命名 R3-S01 为“主体成交价持续偏离同场市场均价”，移除不在契约内的场景）。
+- R2-S10 业务状态：规则状态改为“已生效”（此前在 D01 显示为“待核准”），正式规则 RL-R2S10-001、正式结果 JR-20260802-0017（达到线索生成条件、已生成线索 XS-20260802-0003）、线索核实中且尚未认定。
+- R2-S03：待核准场景，仅有试算结果与候选规则 CR-R2S03-001，无正式结果、无正式线索。
+- R3-S01：暂不可监测（同场市场均价延迟），关联数据问题 DQ-20260802-0001，受影响时间范围内不形成正式结果，页面不显示“未发现异常”。
 
-### 12个页面（按批准设计建立骨架）
+## 第二阶段：核心业务链深化（待提交）
 
-| 页面 | 路由 | 主要区块 |
-|------|------|---------|
-| P01 风险监测驾驶舱 | `/dashboard` | 运行提示、核心数字(5)、当前关注、趋势、场景分布、线索办理、涉及主体、数据影响 |
-| P02 风险监测场景 | `/scenarios` | 场景统计、受影响提示、筛选、18场景列表(规则状态+运行情况) |
-| D01 场景详情 | `/scenarios/[scenarioId]` | 基本信息、监测逻辑、关键判断、合理情形、比较参考、数据状态、近期运行 |
-| P03 风险监测结果 | `/monitoring-results` | 正式/试算页签、统计、筛选、结果列表、事实摘要、判断结果、去向 |
-| D02 结果详情 | `/monitoring-results/[resultId]` | 结果概览、关键事实、行为时间线、规则逐项核对、比较参考、证据记录 |
-| P04 异常行为线索 | `/clues` | 在办/已办结页签、办理压力、快速筛选、线索列表、阶段、期限、进展 |
-| D03 线索详情 | `/clues/[clueId]` | 线索概览、当前待办、办理进度、事实与证据、核实任务、认定区、全过程记录 |
-| P05 市场主体画像 | `/market-entities` | 主体统计、筛选、主体列表(含结果/场景/线索/摘要) |
-| D04 主体详情 | `/market-entities/[entityId]` | 6个页签(主体概览/市场行为/风险监测/异常行为线索/关联关系/资料与记录) |
-| P06 监测数据 | `/monitoring-data` | 5个数据分类页签、查询条件、记录列表、记录详情(含操作链) |
-| P07 数据运行监测 | `/data-operations` | 当前问题/历史问题页签、问题统计、影响分析(影响什么/不影响什么) |
-| P08 规则与知识 | `/rules-knowledge` | 6个页签(正式规则/待核准口径/比较参考/监管制度/业务口径/案例经验) |
+### URL 状态契约
+- 建立 `src/lib/search-params/`：统一解析/生成查询参数（timeRange、riskDomain、scenarioId、ruleStatus、operationStatus、resultType、judgement、destination、entityId、monitorObject、trialVersion、clueStage、source、recognition、monitoringLevel、deadlineStatus、owner、keyword、sort、tab、from）。非法参数回退安全默认值，刷新保留筛选，详情返回列表恢复筛选。
+- 建立 `src/config/filter-options.ts`：全站统一筛选选项与固定时间范围基准。
+- 增强 `ContextBackLink`：返回列表时保留来源筛选上下文，不依赖浏览器后退。
 
-### 领域与Mock
-- 独立业务对象类型（MonitoringScenario, MonitoringResult, AbnormalBehaviorClue, MarketEntity, MonitoringDataRecord, DataIssue, FormalRule, CandidateRule, ComparisonReference等）
-- 确定性Mock数据：18场景、46结果(40正式+6试算)、16线索、34主体、41数据记录、8数据问题、14正式规则、8候选规则、10比较参考
-- Mock选择器函数（20个）
-- 固定基准时间：2026-08-02T18:10:00+08:00
+### P02 风险监测场景
+- 真实筛选：风险域、运行情况、规则状态、关键词、时间范围；顶部统计随筛选结果变化。
+- 默认排序：暂不可监测→部分受影响→正常且有在办线索→其他正常→待核准→未启用，可切换风险域/场景名称。
+- 下钻：场景名称→D01；正式结果→P03(resultType=formal)；试算结果→P03(resultType=trial)；在办线索→P04(tab=active)；受影响→P07。待核准场景不展示正式线索数量。
 
-### R2-S10代表路径
-完整打通：P02(R2-S10) → D01场景详情 → P03正式结果 → D02结果详情(JR-20260802-0017) → D03线索详情(XS-20260802-0003) → D04主体详情(ENT-0001) → P06原始申报记录 → P08规则依据
+### D01 风险监测场景详情
+- 页内导航（场景说明/监测逻辑/规则与依据/数据要求/近期运行）+ IntersectionObserver 滚动高亮；顶部状态区 sticky 保持可用。
+- 状态适配：已生效正常/待核准（正式运行尚未启用+试算说明）/部分受影响（影响与不影响）/暂不可监测（原因+数据问题入口，不显示“无结果”）。
+- 主要操作：正式场景“查看监测结果”，待核准场景“查看试算结果”，暂不可监测场景“查看数据问题”。
 
-### 检查结果
+### P03 风险监测结果
+- 正式/试算页签由 URL resultType 控制，两页签使用不同数据集合、不同顶部统计、不同筛选、不同状态提示；切换页签清除不适用参数。
+- 正式结果筛选：时间范围/风险域/场景/监测对象/判断结果/当前去向/数据状态/关键词；试算结果筛选：场景/试算版本/候选判断/关键词。
+- 空状态符合规格，不使用“未发现异常行为”。
+- 来源上下文：从 D01 进入时显示“当前正在查看：R2-S10 关门前频繁撤回并大幅调价”并提供清除场景筛选入口。
+
+### D02 风险监测结果详情
+- 统一页面骨架（结果概览/形成说明/关键事实/行为过程/规则核对/需进一步核实/比较参考/证据/当前去向/数据与版本）+ 场景专属行为组件。
+- 场景专属：R2-S10 事件时间线+价格趋势图（Recharts）、R2-S03 十段报价对比表、R3-S01 双折线趋势图（Recharts）、R6-S05 访问时间线+越权次数+授权任务匹配+临时保护措施。
+- 状态操作：已生成线索→查看线索；关注→纳入持续关注（演示弹窗，标注仅原型演示）；留存→确认查看并留存；试算→查看试算规则（无正式办理操作）。
+
+### P04 异常行为线索
+- 在办/已办结页签由 URL tab 控制，使用不同集合。
+- 筛选：办理阶段/场景/等级或阶段/负责人/期限/来源/关键词；快速筛选新生成/即将到期/已超期/一般/严重（当前范围无一般/严重时不显示）。
+- 默认排序：已超期→即将到期→严重/后续阶段→新生成未查看→其他，同档按形成时间倒序。
+- 字段严格分开：监测等级/场景阶段、办理阶段、认定结果（已办结真实认定结果）、办理期限、最新进展。
+- 分派负责人演示弹窗（固定Mock人员，仅当前演示会话生效，刷新恢复）。
+
+### D03 异常行为线索详情
+- 第一屏明确展示当前办理阶段/待办/负责人/期限/进展等；“当前待办”为视觉重点。
+- 固定五阶段进度（线索形成→事实核实→异常行为认定→分类处置→办结归档），按实际状态显示已完成/进行中/未开始/不适用；不认定异常走“不认定→办结归档”不进入分类处置。
+- “更新核实进展”低保真交互（核实问题/当前状态/结论摘要/证据引用/下一步），更新页面与时间线，不修改原始监测结果，刷新恢复初始Mock。
+- “登记认定结果”演示（认定/不认定/暂无法认定），仅关键核实问题达到可认定状态时启用；暂无法认定必须填写下一步；认定为异常行为后才展示分类处置入口。
+- 分类处置仅使用Mock已定义措施类型；临时系统保护措施与正式分类处置分区展示。
+- 来源数据更新提示突出展示并指明需重新核实的事实，不自动关闭线索、不自动修改认定结果。
+
+## 检查结果（第二阶段）
 | 检查 | 命令 | 结果 |
 |------|------|------|
-| 类型检查 | `pnpm typecheck` | ✅ 通过 |
-| Lint | `pnpm lint` | ✅ 0 errors, 20 warnings (unused imports only) |
-| 测试 | `pnpm test` | ✅ 18/18 passed |
+| 类型检查 | `pnpm typecheck` | ✅ 0 errors |
+| Lint | `pnpm lint` | ✅ 0 errors, 0 warnings |
+| 测试 | `pnpm test` | ✅ 83/83 passed |
 | 构建 | `pnpm build` | ✅ 12 routes compiled |
-
-## 未完成内容（后续阶段）
-- P01完整图表（Recharts集成，当前使用CSS条形图占位）
-- D03完整办理表单和处置操作
-- P06完整记录详情抽屉交互
-- 图表数据与Mock选择器的完整联动
-- shadcn/ui CLI初始化（当前为手工创建组件）
-- 筛选条件与URL查询参数的完整同步
 
 ## 实际命令
 ```bash
-git init/commit baseline
-pnpm dlx create-next-app (temp)
-pnpm install dependencies
 pnpm typecheck
-npx vitest run
-npx eslint src/
-npx next build
+pnpm lint
+pnpm test
+pnpm build
+git commit -m "fix(prototype): close foundation acceptance gaps"
+git commit -m "feat(prototype): deepen core monitoring and clue journey"
 ```
 
-## 已知技术限制
-- pnpm build scripts需要手动批准（esbuild, sharp, unrs-resolver）
-- Recharts为v2.x版本，后续可升级至v3
-- Tailwind CSS v4使用@theme而非tailwind.config.ts
-- 部分组件类型使用Props内联定义，未抽取独立类型文件
+## 尚未实施（后续阶段）
+- P05→D04→P06 主体与证据链深化、P07→P08 数据与知识辅助链深化、P01 最终驾驶舱收口（Recharts 图表与选择器完整联动）。
+- 部分页面（P05/D04/P06/P07/P08）仍以第一阶段的骨架/占位数据为主，未做本轮深度筛选与URL状态同步（仅保持可用）。
+- 各演示交互（纳入关注、更新核实、登记认定、制定处置、分派负责人）均为本地原型演示状态，不代表生产提交，刷新后恢复确定性Mock初始状态。
