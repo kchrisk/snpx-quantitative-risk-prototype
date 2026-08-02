@@ -11,6 +11,9 @@ import {
   CLUE_SOURCES,
   RECOGNITION_RESULTS,
   TIME_RANGES,
+  ENTITY_TYPES,
+  PARTICIPATION_STATUSES,
+  MONITORING_DATA_CATEGORIES,
   type TimeRange,
 } from '@/config/filter-options'
 
@@ -52,10 +55,56 @@ export interface ListParams {
   owner?: string
   keyword?: string
   sort?: string
-  /** P04 页签：active 在办 / closed 已办结 */
-  tab?: 'active' | 'closed'
+  /** P04 页签：active 在办 / closed 已办结；D04 页签：overview/…/records */
+  tab?:
+    | 'active'
+    | 'closed'
+    | 'overview'
+    | 'market-behavior'
+    | 'monitoring'
+    | 'clues'
+    | 'relationships'
+    | 'records'
   /** 来源上下文标识，如 from=scenario / from=result */
   from?: string
+  /** P05 主体类型筛选 */
+  entityType?: string
+  /** P05 市场参与状态筛选 */
+  participationStatus?: string
+  /** P05 参与市场/交易品种筛选 */
+  market?: string
+  /** P05 是否形成风险监测结果：1 有 / 0 无 */
+  hasResults?: '1' | '0'
+  /** P05 是否存在在办异常行为线索：1 有 / 0 无 */
+  hasActiveClues?: '1' | '0'
+  /** P05 涉及场景数量（至少 N 个） */
+  scenarioCount?: string
+  /** P06 数据分类页签 slug */
+  category?: string
+  /** P06 记录详情定位 */
+  recordId?: string
+  /** D04 高亮定位的结果/线索/关系 */
+  highlightId?: string
+  /** 从 D04 进入 P06 时保留的主体页签，返回时恢复 */
+  backTab?: string
+  /** P06 交易申报：操作类型关键词 */
+  opType?: string
+  /** P06 记录业务状态筛选 */
+  businessStatus?: string
+  /** P06 主体与账号：主体类型筛选 */
+  accountEntityType?: string
+  /** P06 主体与账号：账号编码筛选 */
+  accountCode?: string
+  /** P06 主体与账号：操作人员筛选 */
+  operatorName?: string
+  /** P06 主体与账号：代理机构筛选 */
+  agencyName?: string
+  /** P06 主体与账号：关系状态筛选 */
+  relationStatus?: string
+  /** P06 来源：风险监测结果ID */
+  resultId?: string
+  /** P06 来源：异常行为线索ID */
+  clueId?: string
 }
 
 const LIST_PARAM_KEYS: (keyof ListParams)[] = [
@@ -81,6 +130,25 @@ const LIST_PARAM_KEYS: (keyof ListParams)[] = [
   'sort',
   'tab',
   'from',
+  'entityType',
+  'participationStatus',
+  'market',
+  'hasResults',
+  'hasActiveClues',
+  'scenarioCount',
+  'category',
+  'recordId',
+  'highlightId',
+  'backTab',
+  'resultId',
+  'clueId',
+  'opType',
+  'businessStatus',
+  'accountEntityType',
+  'accountCode',
+  'operatorName',
+  'agencyName',
+  'relationStatus',
 ]
 
 type WhitelistMap = Partial<Record<keyof ListParams, readonly string[]>>
@@ -99,11 +167,47 @@ const WHITELISTS: WhitelistMap = {
   recognition: RECOGNITION_RESULTS,
   monitoringLevel: MONITORING_LEVELS,
   deadlineStatus: DEADLINE_STATUSES,
-  tab: ['active', 'closed'],
+  tab: [
+    'active',
+    'closed',
+    'overview',
+    'market-behavior',
+    'monitoring',
+    'clues',
+    'relationships',
+    'records',
+  ],
+  entityType: ENTITY_TYPES,
+  participationStatus: PARTICIPATION_STATUSES,
+  hasResults: ['1', '0'],
+  hasActiveClues: ['1', '0'],
+  category: MONITORING_DATA_CATEGORIES.map(c => c.slug),
+  accountEntityType: ENTITY_TYPES,
+  relationStatus: ['已确认', '已备案', '待核实', '已失效', '存在争议'],
 }
 
 /** 自由文本参数：不校验枚举，但拒绝超长值 */
-const FREE_KEYS: (keyof ListParams)[] = ['scenarioId', 'entityId', 'monitorObject', 'trialVersion', 'keyword', 'sort', 'from']
+const FREE_KEYS: (keyof ListParams)[] = [
+  'scenarioId',
+  'entityId',
+  'monitorObject',
+  'trialVersion',
+  'keyword',
+  'sort',
+  'from',
+  'market',
+  'scenarioCount',
+  'recordId',
+  'highlightId',
+  'backTab',
+  'opType',
+  'businessStatus',
+  'accountCode',
+  'operatorName',
+  'agencyName',
+  'resultId',
+  'clueId',
+]
 const MAX_LENGTH = 64
 
 function isAllowed(key: keyof ListParams, value: string): boolean {

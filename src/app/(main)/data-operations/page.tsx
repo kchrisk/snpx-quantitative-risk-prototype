@@ -1,10 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState, useMemo } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import Link from 'next/link'
+import { parseListParams } from '@/lib/search-params'
+import { getEntityById } from '@/mocks/selectors'
 
 const CURRENT_ISSUES = [
   {
@@ -61,7 +64,10 @@ const typeColors: Record<string, string> = { '数据延迟': 'bg-yellow-100 text
 const impactColors: Record<string, string> = { '暂不可监测': 'bg-red-100 text-red-800', '部分受影响': 'bg-yellow-100 text-yellow-800', '待确认影响': 'bg-orange-100 text-orange-800' }
 const statusColors: Record<string, string> = { '待处理': 'bg-blue-100 text-blue-800', '处理中': 'bg-yellow-100 text-yellow-800', '已恢复待重算': 'bg-orange-100 text-orange-800', '重算中': 'bg-purple-100 text-purple-800', '待业务复核': 'bg-orange-100 text-orange-800', '已完成': 'bg-green-100 text-green-800' }
 
-export default function DataOperationsPage() {
+function DataOperationsView() {
+  const searchParams = useSearchParams()
+  const params = useMemo(() => parseListParams(searchParams), [searchParams])
+  const entity = params.entityId ? getEntityById(params.entityId) : undefined
   const [tab, setTab] = useState<'current' | 'history'>('current')
   const [selectedIssue, setSelectedIssue] = useState<string | null>(null)
 
@@ -71,6 +77,25 @@ export default function DataOperationsPage() {
         <h1 className="text-xl font-bold text-gray-900">数据运行监测</h1>
         <p className="text-sm text-gray-500 mt-0.5">查看数据、关联和计算问题对风险监测业务造成的影响</p>
       </div>
+
+      {/* 主体来源上下文 */}
+      {entity && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 text-sm text-blue-800 flex items-center gap-2">
+          <span>
+            从市场主体详情进入：正在查看与
+            <Link href={`/market-entities/${entity.id}?tab=overview`} className="font-medium underline mx-1">{entity.name}</Link>
+            有关的数据问题。
+          </span>
+          <Link href={`/market-entities/${entity.id}?tab=overview`} className="ml-auto text-xs text-blue-600 hover:underline">
+            返回市场主体
+          </Link>
+        </div>
+      )}
+      {entity && entity.dataStatus !== '数据完整' && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-2.5 text-sm text-yellow-800">
+          该主体整体数据状态为“{entity.dataStatus}”。数据不完整只表示暂无法完成部分关联分析，不构成主体异常认定。
+        </div>
+      )}
 
       <div className="flex gap-0 border-b">
         <button onClick={() => setTab('current')} className={`px-4 py-2 text-sm border-b-2 ${tab === 'current' ? 'border-blue-600 text-blue-600 font-medium' : 'border-transparent text-gray-500'}`}>当前问题</button>
@@ -196,5 +221,13 @@ function StatCard({ label, value, color = 'default' }: { label: string; value: s
       <div className={`text-2xl font-bold ${colors[color] || ''}`}>{value}</div>
       <div className="text-[10px] text-gray-500">{label}</div>
     </div>
+  )
+}
+
+export default function DataOperationsPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-gray-400">正在加载数据运行监测…</div>}>
+      <DataOperationsView />
+    </Suspense>
   )
 }

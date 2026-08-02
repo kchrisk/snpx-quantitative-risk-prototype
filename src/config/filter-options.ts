@@ -101,3 +101,76 @@ export const CLUE_SORTS = [
   { value: 'assignee', label: '负责人' },
   { value: 'level', label: '监测等级/场景阶段' },
 ] as const
+
+/** P05 主体类型（与 MarketEntity.type 保持一致） */
+export const ENTITY_TYPES = [
+  '发电企业',
+  '售电公司',
+  '电力用户',
+  '新型经营主体',
+  '聚合商',
+  '储能主体',
+  '独立辅助服务主体',
+  '技术服务主体',
+  '其他',
+] as const
+
+/** P05 市场参与状态 */
+export const PARTICIPATION_STATUSES = ['正常参与', '暂停', '退出'] as const
+
+/** P05 参与市场选项（以已有主体 markets 为准，去重后供筛选） */
+export const MARKET_OPTIONS = [
+  '日前电能量市场',
+  '中长期市场',
+  '调频辅助服务市场',
+  '备用辅助服务市场',
+  '零售市场',
+  '绿电交易',
+  '需求响应',
+  '技术服务',
+  '跨省跨区交易',
+  '综合能源服务',
+] as const
+
+/** P05 主体排序选项（排序只表示查看顺序，不构成风险排名） */
+export const ENTITY_SORTS = [
+  { value: 'priority', label: '默认优先顺序' },
+  { value: 'name', label: '主体名称' },
+  { value: 'type', label: '主体类型' },
+  { value: 'lastTrade', label: '最近交易时间' },
+  { value: 'resultCount', label: '结果数量' },
+  { value: 'clueCount', label: '在办线索数量' },
+  { value: 'scenarioCount', label: '涉及场景数量' },
+] as const
+
+/** P06 监测数据五个分类：slug 用于 URL，label 用于展示与查询 */
+export const MONITORING_DATA_CATEGORIES = [
+  { slug: 'accounts', label: '主体与账号' },
+  { slug: 'submission', label: '交易申报' },
+  { slug: 'trade', label: '成交与出清' },
+  { slug: 'access', label: '系统访问' },
+  { slug: 'reference', label: '市场运行参考' },
+] as const
+
+export const CATEGORY_SLUG_TO_LABEL: Record<string, string> = Object.fromEntries(
+  MONITORING_DATA_CATEGORIES.map(c => [c.slug, c.label]),
+)
+
+export const CATEGORY_LABEL_TO_SLUG: Record<string, string> = Object.fromEntries(
+  MONITORING_DATA_CATEGORIES.map(c => [c.label, c.slug]),
+)
+
+/** D04 关联关系类型（与 EntityRelationKind 保持一致） */
+export const RELATION_KINDS = [
+  '主体—账号',
+  '主体—人员',
+  '主体—代理机构',
+  '主体—交易单元',
+  '主体—资源单元',
+  '主体—设备',
+  '主体—网络地址',
+  '主体—其他主体',
+] as const
+
+/** 主体关系状态（统一五种状态） */
+export const ENTITY_RELATION_STATUSES = ['已确认', '已备案', '待核实', '已失效', '存在争议'] as const

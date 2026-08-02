@@ -42,7 +42,7 @@ export function CluesView() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const params = useMemo(() => parseListParams(searchParams), [searchParams])
-  const tab = params.tab ?? 'active'
+  const tab: 'active' | 'closed' = params.tab === 'closed' ? 'closed' : 'active'
   const isActive = tab === 'active'
 
   const [assignTarget, setAssignTarget] = useState<AbnormalBehaviorClue | null>(null)

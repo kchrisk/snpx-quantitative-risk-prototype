@@ -143,7 +143,7 @@ export function ClueDetailView() {
         <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 flex-wrap">
           <span>{c.id}</span><span>|</span>
           <span>来源：{c.source}</span><span>|</span>
-          <span>主体：<Link href={`/market-entities/${c.entityId}`} className="text-blue-600 hover:underline">{c.entityName}</Link></span><span>|</span>
+          <span>主体：<Link href={`/market-entities/${c.entityId}?tab=clues&highlightId=${c.id}`} className="text-blue-600 hover:underline">{c.entityName}</Link></span><span>|</span>
           <span>场景：<Link href={`/scenarios/${c.scenarioId}`} className="text-blue-600 hover:underline">{c.scenarioName}</Link></span>
           {c.primaryResultId && (
             <span>| 主关联结果：<Link href={`/monitoring-results/${c.primaryResultId}`} className="text-blue-600 hover:underline">{c.primaryResultId}</Link></span>

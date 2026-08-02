@@ -28,6 +28,11 @@ export const entities: MarketEntity[] = [
     historicalClueCount: 4,
     dataStatus: '数据完整',
     behaviorChangeSummary: '本月申报修改频次较上月增加40%，需持续关注。',
+    legalRepresentative: '李建国',
+    relatedEntityIds: ['ENT-0002'],
+    nameHistory: [
+      { name: '陕西示范热电一公司', changeTime: '2024-05-01', reason: '企业重组更名' },
+    ],
   },
   {
     id: 'ENT-0002',
@@ -48,6 +53,8 @@ export const entities: MarketEntity[] = [
     activeClueCount: 0,
     historicalClueCount: 1,
     dataStatus: '数据完整',
+    legalRepresentative: '王小明',
+    relatedEntityIds: ['ENT-0001'],
   },
   {
     id: 'ENT-0009',
@@ -189,6 +196,7 @@ export const entities: MarketEntity[] = [
     activeClueCount: 0,
     historicalClueCount: 3,
     dataStatus: '数据完整',
+    marketStatusEffectiveTime: '2026-07-30',
   },
   {
     id: 'ENT-0023',
@@ -264,7 +272,11 @@ export const entities: MarketEntity[] = [
     involvedScenarioCount: 2,
     activeClueCount: 0,
     historicalClueCount: 0,
-    dataStatus: '数据完整',
+    dataStatus: '部分数据受影响',
+    importantDataNote:
+      '8月1日同场市场均价数据延迟，R3-S01 场景当前暂不可监测，价格偏离判断暂不可完成；不影响交易申报与成交事实展示。',
+    legalRepresentative: '陈经理',
+    relatedEntityIds: ['ENT-0004'],
   },
   {
     id: 'ENT-0021',
@@ -537,6 +549,7 @@ export const entities: MarketEntity[] = [
     activeClueCount: 1,
     historicalClueCount: 1,
     dataStatus: '数据完整',
+    legalRepresentative: '技经理A',
   },
   {
     id: 'ENT-0008',

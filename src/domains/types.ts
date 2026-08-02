@@ -258,6 +258,16 @@ export interface MarketEntity {
   historicalClueCount: number
   dataStatus: DataStatus
   behaviorChangeSummary?: string
+  /** 主体名称变更历史（主体ID保持稳定，不因名称变化拆分画像） */
+  nameHistory?: EntityNameHistory[]
+  /** 关联其他主体ID（用于 D04 关联关系页签与其他主体详情跳转） */
+  relatedEntityIds?: string[]
+  /** 数据状态补充说明：缺少什么、影响什么、不影响什么 */
+  importantDataNote?: string
+  /** 法定代表人或负责人 */
+  legalRepresentative?: string
+  /** 市场参与状态生效时间（用于暂停/退出展示） */
+  marketStatusEffectiveTime?: string
 }
 
 export interface MonitoringDataRecord {
@@ -268,7 +278,9 @@ export interface MonitoringDataRecord {
   entityName: string
   operationType: string
   detailSummary: string
+  /** 业务状态（已提交、已撤回、出清完成等），与数据质量状态分离 */
   businessStatus: string
+  /** 数据质量状态（完整、部分字段缺失、已修正等），与业务状态分离 */
   dataQuality: string
   sourceSystem: string
   syncTime: string
@@ -278,6 +290,43 @@ export interface MonitoringDataRecord {
   previousRecordId?: string
   nextRecordId?: string
   rawFields: Record<string, string>
+  // ---- 深化字段（P06 列表/详情）----
+  /** 操作账号或凭证（交易申报/系统访问） */
+  operationAccount?: string
+  /** 所属交易活动（如 日前交易、中长期交易） */
+  tradeActivity?: string
+  direction?: '买入' | '卖出' | '—'
+  /** 结构化展示值，列表优先使用（价格/电量/时段） */
+  price?: string
+  quantity?: string
+  timeSlot?: string
+  /** 交易对手主体名称（成交与出清） */
+  counterpartyName?: string
+  /** 数据版本历史：保留旧版本，只有一个当前版本 */
+  versions?: DataVersionRecord[]
+  /** 记录与结果/线索的支持关系（说明该记录支持什么监测事实或核实结论） */
+  recordRelations?: RecordSupportRelation[]
+  /** 技术来源信息，默认折叠展示 */
+  technicalInfo?: Record<string, string>
+  /** 敏感字段名列表（脱敏演示） */
+  maskedFields?: string[]
+}
+
+export interface DataVersionRecord {
+  version: number
+  syncTime: string
+  sourceSystem: string
+  changedFields: Record<string, string>
+  correctionReason?: string
+  correctionSource?: string
+  isCurrent: boolean
+}
+
+export interface RecordSupportRelation {
+  resultId?: string
+  clueId?: string
+  /** 该记录支持的具体监测事实或核实结论，如“第3次有效撤回” */
+  supports: string
 }
 
 export interface DataIssue {
@@ -395,6 +444,128 @@ export interface CaseExperience {
   keyEvidence: string
   applicableExperience: string
   notDirectlyApplicable: string
+}
+
+// ---- Entity Deepening (P05 / D04 / P06) ----
+
+/** 主体关系类型（D04 关联关系页签的组织维度） */
+export type EntityRelationKind =
+  | '主体—账号'
+  | '主体—人员'
+  | '主体—代理机构'
+  | '主体—交易单元'
+  | '主体—资源单元'
+  | '主体—设备'
+  | '主体—网络地址'
+  | '主体—其他主体'
+
+export interface EntityNameHistory {
+  name: string
+  changeTime: string
+  reason?: string
+}
+
+/** 主体账号或接口凭证（P06 主体与账号页签 / D04 关联关系） */
+export interface EntityAccount {
+  id: string
+  entityId: string
+  entityName: string
+  accountCode: string
+  accountType: '交易账号' | '接口凭证' | '登录账号'
+  operatorName: string
+  agencyName?: string
+  status: '有效' | '停用' | '注销' | '待核实'
+  relationStatus: EntityRelationStatus
+  effectiveTime: string
+  expiryTime?: string
+  sourceSystem: string
+  permissionScope: string
+  authorizedTasks: string[]
+  maskedCredential?: string
+  relatedDeviceIds: string[]
+  relatedIpAddresses: string[]
+}
+
+/** 统一主体关系（覆盖主体—人员/代理/单元/设备/网络/其他主体，账号另有 EntityAccount） */
+export interface EntityRelation {
+  id: string
+  entityId: string
+  kind: EntityRelationKind
+  targetId: string
+  targetName: string
+  status: EntityRelationStatus
+  source: string
+  effectiveTime: string
+  expiryTime?: string
+  /** 备案情况：已备案 / 未备案 / 备案中 */
+  filingStatus: string
+  associatedResultIds: string[]
+  needsVerification: boolean
+  note?: string
+  /** 主体间关系专用：是否已确认代理或控制关系 */
+  relationshipConfirmed?: boolean
+}
+
+/** 主体资料（D04 资料与记录页签） */
+export interface EntityMaterial {
+  id: string
+  entityId: string
+  fileName: string
+  materialType: '注册材料' | '市场准入材料' | '代理和授权材料' | '账号备案材料' | '历史变更材料'
+  source: string
+  effectiveTime: string
+  expiryTime?: string
+  isCurrentValid: boolean
+  uploadTime: string
+  version: number
+  note?: string
+}
+
+/** 主体重要记录（D04 资料与记录页签） */
+export interface EntityImportantRecord {
+  id: string
+  entityId: string
+  time: string
+  recordType:
+    | '注册信息变化'
+    | '市场参与状态变化'
+    | '账号变化'
+    | '代理关系变化'
+    | '重要数据修正'
+    | '风险监测结果形成'
+    | '异常行为线索形成'
+    | '异常行为线索办结'
+  summary: string
+  relatedId?: string
+}
+
+/** 主体画像聚合：由选择器从结果/线索/记录/关系实时计算 */
+export interface EntityProfile {
+  entityId: string
+  /** 近7天参与交易活动次数（由申报/成交记录计算） */
+  recentTradeActivityCount: number
+  lastTradeTime?: string
+  lastSubmissionTime?: string
+  lastTradeResultTime?: string
+  lastSystemAccessTime?: string
+  activeAccountCount: number
+  relationCount: number
+  relatedEntityCount: number
+  /** 在办线索：是否存在超期 / 临期 */
+  overdueClueCount: number
+  nearingDeadlineClueCount: number
+  /** 近7天/近30天正式结果（试算不计入） */
+  formalResult7d: number
+  formalResult30d: number
+  /** 达到线索生成条件 / 关注结果 */
+  reachConditionCount: number
+  followUpCount: number
+  /** 持续性、重复性、跨场景事实摘要（来自已有结果聚合，不新建结果） */
+  persistenceFacts: string[]
+  /** 当前最重要事项（按优先级只取一项） */
+  topAttention?: { type: string; text: string; linkHref?: string }
+  /** 最近一次行为变化摘要 */
+  behaviorChanges: string[]
 }
 
 // ---- Page-specific Aggregations (P01 Dashboard) ----

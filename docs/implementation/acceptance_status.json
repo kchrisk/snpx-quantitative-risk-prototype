@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-08-02",
-  "scope": "核心业务链 P02→D01→P03→D02→P04→D03 深化验收",
+  "updatedAt": "2026-08-03",
+  "scope": "主体与证据链深化验收：P05→D04→P06 主体聚合、跨场景查看、原始记录追溯与证据双向关联",
   "statusVocabulary": {
     "已完成": "实现并通过自动化与人工路径核验",
     "部分完成": "主路径可用，仍有次要交互或边界未完整覆盖",
@@ -12,121 +12,121 @@
       "id": "base-build",
       "name": "工程检查：typecheck/lint/test/build",
       "status": "已完成",
-      "detail": "typecheck 0 errors；lint 0 errors 0 warnings；test 83/83 passed；build 12 routes compiled"
+      "detail": "typecheck 0 errors；lint 0 errors 0 warnings；test 120/120 passed（新增 entity-chain 37 项）；build 12 routes compiled"
     },
     {
       "id": "base-fixture",
       "name": "Mock数据对齐批准契约（18个场景）",
       "status": "已完成",
-      "detail": "scenarios/results/clues/rules/data-issues 对齐 04_mock_data_contract §4"
+      "detail": "scenarios/results/clues/rules/data-issues 对齐 04_mock_data_contract §4；本轮新增 entity-relations 与记录深化"
     },
     {
-      "id": "base-r2s10",
-      "name": "R2-S10 状态一致性（已生效·正式链）",
+      "id": "domain-entity",
+      "name": "统一领域模型深化（主体/关系/记录/版本）",
       "status": "已完成",
-      "detail": "规则已生效；JR-20260802-0017 达到线索条件；XS-20260802-0003 核实中/尚未认定"
+      "detail": "新增 EntityAccount/EntityRelation/EntityMaterial/EntityImportantRecord/EntityNameHistory/DataVersionRecord/RecordSupportRelation/EntityProfile；记录业务状态与数据质量状态分离；主体名称变更保持稳定ID"
     },
     {
-      "id": "base-r2s03",
-      "name": "R2-S03 待核准试算链",
+      "id": "P05",
+      "name": "P05 市场主体画像",
       "status": "已完成",
-      "detail": "仅有试算结果与候选规则，无正式结果、无正式线索"
+      "detail": "顶部统计从fixtures实时计算并随筛选变化；真实筛选（类型/参与状态/市场/场景/结果/线索/场景数/数据状态/关键词）；默认优先级排序；列表摘要从派生统计生成；无风险评分与违规概率；多级下钻"
     },
     {
-      "id": "base-r3s01",
-      "name": "R3-S01 数据问题路径",
+      "id": "D04",
+      "name": "D04 市场主体详情",
       "status": "已完成",
-      "detail": "暂不可监测，DQ-20260802-0001 市场均价延迟，受影响范围不形成正式结果，不显示“未发现异常”"
+      "detail": "六个页签（URL tab 保存）；共用主体头部；当前最重要事项只突出一项；市场行为三类+Recharts图表；正式/试算结果隔离；在办/已办结线索区分认定结果；关联关系七类+节点展示+详情面板；资料与重要记录"
     },
     {
-      "id": "P02",
-      "name": "P02 风险监测场景",
+      "id": "P06",
+      "name": "P06 监测数据",
       "status": "已完成",
-      "detail": "真实筛选/排序/下钻/统计联动；待核准场景不展示正式线索数量"
+      "detail": "五个分类页签；来源上下文（D02/D03/D04）；分类查询真实作用于记录集合；记录详情右侧抽屉；申报完整操作链；双向证据追溯（记录↔结果↔线索）；数据版本保留旧版本；导出为低保真演示"
     },
     {
-      "id": "D01",
-      "name": "D01 风险监测场景详情",
+      "id": "case-e01",
+      "name": "CASE-E01 R2-S10主体（ENT-0001）",
       "status": "已完成",
-      "detail": "页内导航+滚动高亮；状态适配（已生效/待核准/部分受影响/暂不可监测）；主要操作按状态切换"
+      "detail": "正式结果 JR-20260802-0017；在办线索 XS-20260802-0003；申报/修改/撤回/重新申报完整链；可从 D04 进入 P06 查看操作链"
     },
     {
-      "id": "P03",
-      "name": "P03 风险监测结果",
+      "id": "case-e02",
+      "name": "CASE-E02 R2-S03多主体组合（ENT-0001/ENT-0002）",
       "status": "已完成",
-      "detail": "正式/试算页签隔离；来源上下文；空状态符合规格；切换页签清除不适用参数"
+      "detail": "两个独立主体；共同交易活动；报价/时间/电量相似事实；代理或控制关系待核实；不创建虚拟组合主体"
     },
     {
-      "id": "D02",
-      "name": "D02 风险监测结果详情",
+      "id": "case-e03",
+      "name": "CASE-E03 R3-S01数据受影响主体（ENT-0003）",
       "status": "已完成",
-      "detail": "统一骨架+场景专属行为组件；Recharts 图表带标题/单位/图例/摘要；状态操作区分"
+      "detail": "成交事实可展示；同场市场均价延迟；价格偏离判断暂不可完成；进入P07数据问题；不显示“未发现异常”"
     },
     {
-      "id": "P04",
-      "name": "P04 异常行为线索",
+      "id": "case-e04",
+      "name": "CASE-E04 R6-S05访问类主体（ENT-0007）",
       "status": "已完成",
-      "detail": "在办/已办结隔离；办理紧迫性排序；字段严格分开；快速筛选；分派演示"
+      "detail": "主体→账号/凭证→设备/网络→访问记录→风险监测结果→异常行为线索 完整链路"
     },
     {
-      "id": "D03",
-      "name": "D03 异常行为线索详情",
-      "status": "部分完成",
-      "detail": "第一屏/五阶段进度/核实更新/认定登记/分类处置均可用（仅原型演示）；完整审批流与文书编制按契约不实现"
-    },
-    {
-      "id": "path-r2s10",
-      "name": "验收路径 R2-S10 正式路径",
+      "id": "case-e05",
+      "name": "CASE-E05 无相关结果主体（ENT-0018）",
       "status": "已完成",
-      "detail": "P02(已生效·正常)→D01(正式规则/正式运行)→P03(JR-20260802-0017)→D02(4次撤回/35%)→D03(XS-20260802-0003 核实中/尚未认定)"
+      "detail": "显示“近期正常参与市场活动，当前暂无需展示的风险监测结果”，不显示“该主体无风险”"
     },
     {
-      "id": "path-r2s03",
-      "name": "验收路径 R2-S03 试算路径",
+      "id": "path-e1",
+      "name": "验收路径一：主体到证据",
       "status": "已完成",
-      "detail": "P02(待核准)→D01(正式运行尚未启用/试算情况)→P03(仅 trial 页签)→D02(试算参数/试算命中)→无正式线索"
+      "detail": "P05 筛选在办线索→D04概览→风险监测→JR-20260802-0017→返回→异常行为线索→XS-20260802-0003→返回→市场行为→P06申报操作链"
     },
     {
-      "id": "path-r3s01",
-      "name": "验收路径 R3-S01 数据问题路径",
+      "id": "path-e2",
+      "name": "验收路径二：结果到原始记录再返回",
       "status": "已完成",
-      "detail": "P02(暂不可监测)→D01(市场均价数据问题)→P07(DQ-20260802-0001)→受影响范围不形成正式结果→不显示“未发现异常”"
+      "detail": "D02→查看原始记录→P06自动带入resultId和时间范围→打开记录详情→查看完整操作链→返回D02保留上下文"
     },
     {
-      "id": "path-r6s05",
-      "name": "验收路径 R6-S05 访问类路径",
+      "id": "path-e3",
+      "name": "验收路径三：线索到证据再返回",
       "status": "已完成",
-      "detail": "P03(账号/凭证/接口对象)→D02(访问时间线/越权次数/授权任务匹配/临时保护)→D03(监测等级与认定结果分开/临时保护与正式处置分开)"
+      "detail": "D03→查看证据→P06自动带入clueId→查看记录支持的具体事实→返回D03"
+    },
+    {
+      "id": "path-e4",
+      "name": "验收路径四：多主体关系",
+      "status": "已完成",
+      "detail": "D04主体甲→关联关系→查看主体乙→D04主体乙→返回主体甲（ENT-0001↔ENT-0002）"
+    },
+    {
+      "id": "ref-integrity",
+      "name": "跨页面引用一致性",
+      "status": "已完成",
+      "detail": "result/clue/record 的 entityId、关联 resultId/clueId、关系两端对象、版本当前唯一均通过自动化校验，无悬空引用"
     },
     {
       "id": "url-state",
       "name": "URL状态契约与返回上下文",
       "status": "已完成",
-      "detail": "search-params 库统一解析/生成；非法参数回退默认；刷新保留筛选；详情返回恢复筛选；复制详情URL可打开"
+      "detail": "P05 筛选、D04 tab、P06 category/recordId/source 均通过 URL 保存；刷新与复制链接保持；返回保留来源页签与筛选"
     },
     {
       "id": "demo-notes",
       "name": "本地演示操作标注",
       "status": "已完成",
-      "detail": "纳入关注/更新核实/登记认定/制定处置/分派负责人均标注仅原型演示，刷新恢复初始Mock，不修改原始fixture"
-    },
-    {
-      "id": "future-P05",
-      "name": "P05→D04→P06 主体与证据链深化",
-      "status": "尚未实施",
-      "detail": "保留第一阶段骨架，本期不深化（仅修复核心链关联问题）"
+      "detail": "导出为低保真演示（不执行生产数据导出）；纳入关注/更新核实/登记认定/制定处置/分派负责人均标注仅原型演示；刷新恢复初始Mock，不修改原始fixture"
     },
     {
       "id": "future-P07P08",
       "name": "P07→P08 数据与知识辅助链深化",
       "status": "尚未实施",
-      "detail": "保留第一阶段骨架，本期仅保证 R3-S01/R6-S05 数据问题入口可用"
+      "detail": "本轮仅为 P07 补充 entityId 来源上下文横幅与数据状态提示；P07 主列表与 P08 保持第一阶段实现，留待下一阶段"
     },
     {
       "id": "future-P01",
       "name": "P01 最终驾驶舱收口",
       "status": "尚未实施",
-      "detail": "保留第一阶段图表占位，下一阶段实现图表与选择器完整联动"
+      "detail": "驾驶舱统计已与 P05 同口径（getEntities 派生统计），但图表仍为占位，下一阶段实现图表与选择器完整联动"
     }
   ]
 }

@@ -123,7 +123,10 @@ export function ResultDetailView() {
         </div>
         <div className="flex items-center gap-2 mt-4">
           <span className="text-xs text-gray-500">监测对象：</span>
-          <Link href={result.entityId ? `/market-entities/${result.entityId}` : '#'} className="text-sm font-medium text-blue-700 hover:underline">
+          <Link
+            href={result.entityId ? `/market-entities/${result.entityId}?tab=monitoring&highlightId=${result.id}` : '#'}
+            className="text-sm font-medium text-blue-700 hover:underline"
+          >
             {result.monitorObject}
           </Link>
           <span className="text-xs text-gray-400">（{result.monitorObjectType}）</span>
