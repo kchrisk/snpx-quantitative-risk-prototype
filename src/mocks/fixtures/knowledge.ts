@@ -1,8 +1,9 @@
 import type { RegulatoryDocument, BusinessTerm, CaseExperience } from '@/domains/types'
 
 // ============================================================
-// 9 Regulatory Documents, 9 Business Terms, 9 Case Experiences
+// 9 Regulatory Documents, 20 Business Terms, 11 Case Experiences
 // Reference time: 2026-08-02T18:10:00+08:00
+// 制度原文与业务理解、系统承接方式分开；案例同时覆盖认定成立、不认定与暂无法认定。
 // ============================================================
 
 export const regulatoryDocuments: RegulatoryDocument[] = [
@@ -16,6 +17,36 @@ export const regulatoryDocuments: RegulatoryDocument[] = [
     scenarioIds: ['R2-S10', 'R2-S12', 'R3-S01', 'R3-S03', 'R5-S01', 'R5-S02', 'R6-S01'],
     associatedRuleIds: ['RL-R2S10-001', 'RL-R2S12-001', 'RL-R3S01-001', 'RL-R3S03-001', 'RL-R5S01-001', 'RL-R5S02-001', 'RL-R6S01-001'],
     content: '《陕西电力市场监管办法》是陕西省电力市场监管的基础性规范性文件，明确了市场监管的职责分工、监管内容、监管措施和法律责任。该办法涵盖了市场主体行为规范、市场运行监测、异常行为认定与处置等核心监管环节。',
+    businessUnderstanding:
+      '本办法是省内电力市场监测与异常行为处理的总依据，规定了运营机构监测职责、异常行为认定程序和市场监管措施。系统按本办法确定监测场景与线索生成、核实认定、分类处置的整体框架。',
+    systemImplementation:
+      '本办法在系统中落地为：风险监测场景与结果对象、异常行为线索办理流程、监测等级与场景阶段字段，以及线索详情中的核实、认定和分类处置记录。',
+    clauses: [
+      {
+        id: 'clause-22',
+        title: '第二十二条 成交价格偏离监测',
+        originalText: '市场运营机构应当监测经营主体成交价格与同场市场均价的偏离情况，对持续偏离达到规定幅度的行为纳入重点监测。',
+        businessUnderstanding: '本条要求以同场市场均价为基准监测成交价偏离，偏离幅度和持续天数是判断重点。',
+        systemImplementation: '落地为 R3-S01 场景：偏离幅度≥10%触发关注、连续偏离≥5日触发线索条件；均价数据不完整时暂不形成结果并进入数据运行监测。',
+        associatedRuleIds: ['RL-R3S01-001'],
+      },
+      {
+        id: 'clause-28',
+        title: '第二十八条 异常申报行为监测',
+        originalText: '市场运营机构应当对交易关门前的频繁撤回、大幅调价等异常申报行为实施监测，达到规定条件的应当启动核查。',
+        businessUnderstanding: '本条明确关门前高频撤回与调价属于需要监测的申报行为，达到条件进入正式核查。',
+        systemImplementation: '落地为 R2-S10 场景：关门前2小时窗口内有效撤回≥4次且调价≥30%形成线索，系统记录事件序列用于核实。',
+        associatedRuleIds: ['RL-R2S10-001'],
+      },
+      {
+        id: 'clause-30',
+        title: '第三十条 异常交易行为监管',
+        originalText: '市场运营机构应当对高买低卖、大额异常交易等行为实施监管，结合成本构成和合理交易目的判断其性质。',
+        businessUnderstanding: '本条要求对高买低卖等交易行为结合成本与合理目的判断，账面差额不能单独作为认定依据。',
+        systemImplementation: '落地为 R3-S08 场景：账面差额仅供解释，不自动输出利益输送结论；保留合理成本扣除与材料核实的流程。',
+        associatedRuleIds: ['RL-R3S08-001'],
+      },
+    ],
   },
   {
     id: 'REG-002',
@@ -27,6 +58,20 @@ export const regulatoryDocuments: RegulatoryDocument[] = [
     scenarioIds: ['R2-S10', 'R2-S13'],
     associatedRuleIds: ['RL-R2S10-001', 'RL-R2S10-002'],
     content: '规定了日前电能量市场交易申报的具体操作流程、时限要求、数据格式和修改规则，是高频申报监测场景的直接业务依据。',
+    businessUnderstanding:
+      '本细则规定申报、修改和撤回的具体流程与时限，是判断申报行为是否合规、有效撤回如何计数的直接业务依据。',
+    systemImplementation:
+      '系统依据本细则定义申报、修改、撤回操作记录类型，并按细则时限计算关门前窗口与有效撤回次数。',
+    clauses: [
+      {
+        id: 'clause-15',
+        title: '第十五条 申报修改与撤回',
+        originalText: '交易申报在截止时间前可以修改或撤回，市场运营机构应当记录申报修改和撤回的操作过程。',
+        businessUnderstanding: '本条要求系统记录申报全过程的修改与撤回操作，用于还原申报行为并监测高频撤回调价。',
+        systemImplementation: '落地为申报记录链（初始—修改—撤回—重新申报），R2-S10 场景据此计算有效撤回次数与调价幅度。',
+        associatedRuleIds: ['RL-R2S10-001'],
+      },
+    ],
   },
   {
     id: 'REG-003',
@@ -38,6 +83,20 @@ export const regulatoryDocuments: RegulatoryDocument[] = [
     scenarioIds: ['R4-S01', 'R4-S02', 'R4-S03'],
     associatedRuleIds: ['RL-R4S01-001', 'RL-R4S01-002'],
     content: '规定电力监控系统的安全防护技术要求和管理要求，为交易系统的访问安全监测提供法规依据。',
+    businessUnderstanding:
+      '本规定要求交易系统采取访问安全防护措施，明确数据访问、接口调用的安全要求，是技术访问类场景的法规依据。',
+    systemImplementation:
+      '系统依据本规定定义访问日志监测、越权请求识别和临时保护措施记录，落地 R6-S04、R6-S05 场景。',
+    clauses: [
+      {
+        id: 'clause-8',
+        title: '第八条 数据访问安全要求',
+        originalText: '电力监控系统应当对数据访问实施授权管理，对超出授权范围的访问和调用予以监测和记录。',
+        businessUnderstanding: '本条要求对数据访问实施授权管理并监测越权访问，为接口与账号越权监测提供依据。',
+        systemImplementation: '落地为 R6-S05 场景：识别权限范围外请求，匹配已备案自动化任务，临时保护措施单独记录。',
+        associatedRuleIds: ['RL-R6S05-001'],
+      },
+    ],
   },
   {
     id: 'REG-004',
@@ -60,6 +119,20 @@ export const regulatoryDocuments: RegulatoryDocument[] = [
     scenarioIds: ['R2-S10', 'R2-S11', 'R3-S03', 'R4-S01'],
     associatedRuleIds: ['RL-R2S10-002'],
     content: '建立了市场异常行为的分级分类管理体系，明确了"一般"、"严重"、"重复发生"等监测等级的划分标准和对应的处置措施。',
+    businessUnderstanding:
+      '本指引明确监测等级（一般、严重、重复发生等）是线索属性，用于办理优先级排序，不代替异常行为认定。',
+    systemImplementation:
+      '系统将监测等级作为异常行为线索的属性字段，仅统计规则正式定义等级的线索，等级变化记录在线索内。',
+    clauses: [
+      {
+        id: 'clause-1',
+        title: '第一条 分级分类体系',
+        originalText: '根据异常行为的性质、影响和相关情节，建立一般、严重等分级分类体系，作为监测和办理的参考。',
+        businessUnderstanding: '本条明确分级分类作为监测与办理参考，等级不等于最终认定结论。',
+        systemImplementation: '落地为监测等级字段与线索办理阶段字段相互独立，R2-S10 场景按触发次数确定首次发现/重复发生/提示函后再次发生。',
+        associatedRuleIds: ['RL-R2S10-002'],
+      },
+    ],
   },
   {
     id: 'REG-006',
@@ -216,6 +289,139 @@ export const businessTerms: BusinessTerm[] = [
     source: '《陕西电力辅助服务市场运营规则》',
     version: '1.0',
   },
+  // ---- 核心业务对象口径（P08 业务口径页签必须覆盖）----
+  {
+    id: 'TERM-010',
+    name: '风险监测场景',
+    shortDefinition: '围绕一类特定风险监测目的，组织数据、指标、规则和证据要求的最小监测单元。',
+    detailedExplanation:
+      '一期共18个风险监测场景，分为申报节奏、主体身份、多主体趋同、价格偏离、撤单影响、技术安全等风险域。每个场景规定监测对象、统计范围、判断条件、线索生成条件和证据要求。场景规则状态（已生效/待核准/未启用）与运行情况（正常/部分受影响/暂不可监测）是两个独立字段。',
+    usedInPages: '风险监测场景、风险监测场景详情、风险监测驾驶舱',
+    scenarioIds: [],
+    notToBeConfusedWith: '不等同于"风险领域"——风险域是统计归类，场景是具体监测单元。',
+    source: '《04_mock_data_contract》§4 / 产品业务架构 v0.3',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-011',
+    name: '风险监测结果',
+    shortDefinition: '系统根据风险监测场景，对一个监测对象在特定业务范围和统计周期内形成的事实判断。',
+    detailedExplanation:
+      '监测结果是系统按场景规则还原业务事实、计算指标后形成的可解释判断，包含判断结果（达到线索生成条件/关注/留存/试算命中）和当前去向。正式结果与试算结果分开；同一结果多版本只统计当前有效版本。',
+    usedInPages: '风险监测结果、风险监测结果详情、风险监测驾驶舱、市场主体画像',
+    scenarioIds: [],
+    notToBeConfusedWith: '不应理解为"已认定存在异常行为"——监测结果只是系统发现的事实和规则判断。',
+    source: '产品业务架构 v0.3 §五',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-012',
+    name: '异常行为线索',
+    shortDefinition: '达到正式线索生成条件，或由投诉举报、监管转办等正式来源形成，需要进入事实核实的办理事项。',
+    detailedExplanation:
+      '线索承载事实核实、认定、分类处置和归档全过程。同一事实跨场景只确定一条主承办线索，其他结果作为关联证据。预警等级是线索的属性，不是独立业务对象。',
+    usedInPages: '异常行为线索、异常行为线索详情、风险监测驾驶舱',
+    scenarioIds: [],
+    notToBeConfusedWith: '不应理解为"已经认定存在异常行为"——线索需要经过核实和认定才能形成结论。',
+    source: '产品业务架构 v0.3 §六、§七',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-013',
+    name: '异常行为认定',
+    shortDefinition: '经事实核实后，对某项行为是否属于异常行为及其性质作出的正式判断。',
+    detailedExplanation:
+      '认定结果分为认定为异常行为、不认定为异常行为、暂无法认定。认定必须以核实为基础，不能仅凭指标值或监测等级作出；暂无法认定必须带有后续动作和复查时间。',
+    usedInPages: '异常行为线索详情',
+    scenarioIds: [],
+    notToBeConfusedWith: '不同于"监测等级"和"处理决定"——等级用于办理排序，认定是事实判断，处理决定是处置结果。',
+    source: '产品业务架构 v0.3 §七',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-014',
+    name: '监测等级',
+    shortDefinition: '按正式场景规则确定的线索属性，用于风险提示、筛选和办理优先级排序。',
+    detailedExplanation:
+      '不同场景使用不同等级表达：一般/严重、首次发现/重复发生、提示函前/提示函后再次发生、待专业影响核查等。只统计规则正式定义等级的线索，不把其他阶段强行换算成一般/严重。',
+    usedInPages: '异常行为线索、风险监测驾驶舱',
+    scenarioIds: [],
+    notToBeConfusedWith: '不等于"异常行为认定"——监测等级是线索属性，不能代替认定结论或处置决定。',
+    source: '产品业务架构 v0.3 §八',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-015',
+    name: '场景办理阶段',
+    shortDefinition: '线索在某个场景下所处的办理环节或累计状态（如首次发现、重复发生、待专业影响核查）。',
+    detailedExplanation:
+      '场景办理阶段由具体场景的正式规则确定，与通用的线索办理阶段（待核实、核实中等）配合使用，反映场景特有的累计或核查状态。',
+    usedInPages: '异常行为线索、风险监测结果详情',
+    scenarioIds: [],
+    notToBeConfusedWith: '不同于"监测等级"——办理阶段反映流程位置，等级反映性质或程度。',
+    source: '产品业务架构 v0.3 §八',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-016',
+    name: '比较参考',
+    shortDefinition: '用于理解当前行为是否突出、是否持续以及确定查看优先顺序的参考信息。',
+    detailedExplanation:
+      '比较参考包括主体自身历史、同类主体、同场市场、正常时段和市场整体背景。它仅用于解释、排序和辅助判断，不改变正式阈值、线索生成条件或异常行为认定。',
+    usedInPages: '规则与知识、风险监测结果详情、风险监测场景详情',
+    scenarioIds: [],
+    notToBeConfusedWith: '不应理解为"正式监管阈值"——比较参考不能替代正式规则。',
+    source: '产品业务架构 v0.3 §五 / P08 页面设计稿',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-017',
+    name: '有效申报',
+    shortDefinition: '符合交易规则和申报时限要求，纳入监测统计的正式申报操作。',
+    detailedExplanation:
+      '有效申报是计算申报次数、撤回比例等指标的基础口径。申报是否有效由正式规则和申报时限判断，撤回并重新申报的以最终有效状态为准。',
+    usedInPages: '风险监测场景(R2-S10)、监测数据',
+    scenarioIds: ['R2-S10'],
+    notToBeConfusedWith: '区别于"申报操作记录"——记录是全部操作，有效申报是符合规则纳入统计的申报。',
+    source: '《陕西电力市场交易申报管理细则》',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-018',
+    name: '有效撤回',
+    shortDefinition: '在申报截止前按规定完成的、纳入撤回次数统计的正式撤单操作。',
+    detailedExplanation:
+      '有效撤回是 R2-S10 关门前频繁撤回判断的核心口径。系统按申报记录链还原撤回操作，判断是否属于有效撤回后计入次数。',
+    usedInPages: '风险监测场景(R2-S10)、风险监测结果',
+    scenarioIds: ['R2-S10'],
+    notToBeConfusedWith: '区别于"撤销请求"——只有符合规则、进入统计口径的撤回才计为有效撤回。',
+    source: '《陕西电力市场交易申报管理细则》第15条',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-019',
+    name: '同场市场',
+    shortDefinition: '与监测对象处于同一交易场次、同一交易时段的市场范围，作为比较基准的市场集合。',
+    detailedExplanation:
+      '同场市场均价是 R3-S01 等价格偏离场景的比较基准。同场市场数据延迟或缺失会导致相关场景暂不可监测，但不会影响主体自身成交价格和成交电量统计。',
+    usedInPages: '风险监测场景(R3-S01)、规则与知识',
+    scenarioIds: ['R3-S01'],
+    notToBeConfusedWith: '不同于"全市场均价"——同场市场限定同一交易场次和时段。',
+    source: '《陕西电力市场监管办法》第22条',
+    version: '1.0',
+  },
+  {
+    id: 'TERM-020',
+    name: '交易关门时间',
+    shortDefinition: '交易申报截止的关门时刻，是判断申报、修改和撤回是否在限定时间窗口内完成的时间基准。',
+    detailedExplanation:
+      '交易关门时间是 R2-S10 等场景的关键时间边界。关门时间缺失会导致相关时间窗口判断暂不可完成，形成数据问题而非"未发现异常"。',
+    usedInPages: '风险监测场景(R2-S10)、监测数据、数据运行监测',
+    scenarioIds: ['R2-S10'],
+    notToBeConfusedWith: '区别于"交易开始时间"——关门时间是申报截止时刻，不是交易开始时刻。',
+    source: '《陕西电力市场交易申报管理细则》',
+    version: '1.0',
+  },
 ]
 
 export const caseExperiences: CaseExperience[] = [
@@ -353,5 +559,35 @@ export const caseExperiences: CaseExperience[] = [
     keyEvidence: '多IP并发登录日志、登录时间分布（包括非工作时间）、已离职员工账号仍有活动记录。',
     applicableExperience: '多IP并发登录+非工作时间活跃+账号关联人员状态检查是账号安全监测的可靠模式。',
     notDirectlyApplicable: '经官方备案的多人协作运营模式需要有相应的访问控制和审计日志保障。',
+  },
+  {
+    id: 'CASE-010',
+    name: '多主体申报趋同但存在已备案共同代理案（不认定）',
+    scenarioId: 'R2-S03',
+    factSummary:
+      '甲、乙两家发电企业的十段报价在价格、电量和提交时间上高度趋同（价格差<1%、时间差<5秒），但经核实两企业为同一售电公司已备案代理关系下的协同申报，且采用同一套申报辅助系统。',
+    recognitionResult: '不认定为异常行为',
+    disposalResult: '无正式处置；要求申报辅助系统使用留存备案记录以备核查。',
+    closeTime: '2026-06-30T17:00:00+08:00',
+    referenceValue: '高。该案是"趋同事实成立但不认定"的典型样本，说明趋同本身不能单独作为认定依据。',
+    background: '两企业同属一个已备案代理机构，代理协议覆盖其日前市场申报决策。',
+    keyEvidence: '十段报价对比数据、代理备案材料、申报辅助系统使用记录、两企业申报决策流程说明。',
+    applicableExperience: '已备案共同代理+同一辅助系统+决策流程说明可构成合理解释，趋同事实仍需如实记录。',
+    notDirectlyApplicable: '若代理关系未备案，或代理说明与企业实际申报决策不符，则不能套用本案例结论。',
+  },
+  {
+    id: 'CASE-011',
+    name: '成交价偏离同场市场均价核查案（暂无法认定）',
+    scenarioId: 'R3-S01',
+    factSummary:
+      '某主体成交价连续多个交易日高于同场市场均价，初步偏离幅度超过关注阈值。因同场市场均价数据延迟且部分成交记录存在修正，核查阶段无法确认有效均价序列，暂无法完成偏离认定。',
+    recognitionResult: '暂无法认定',
+    disposalResult: '未形成正式认定；要求数据补齐后重新计算并复核。',
+    closeTime: '2026-05-31T17:00:00+08:00',
+    referenceValue: '中。该案说明关键数据不足时应保留"暂无法认定"状态并等待数据恢复后复核，不能按未发现异常处理。',
+    background: '核查期间正值市场均价数据延迟，且历史成交数据存在来源修正。',
+    keyEvidence: '主体成交记录、同场市场均价序列（部分缺失）、数据修正说明、待补传数据清单。',
+    applicableExperience: '数据不足时不形成认定结论，进入数据问题处理流程；数据恢复后必须重算并复核。',
+    notDirectlyApplicable: '若数据完整且偏离事实经核实成立，则应按正式规则继续认定流程，不能以数据问题延迟办理。',
   },
 ]

@@ -4,7 +4,7 @@ import type { AbnormalBehaviorClue } from '@/domains/types'
 // 15 Deterministic Abnormal Behavior Clues
 // Reference time: 2026-08-02T18:10:00+08:00
 // Format: XS-20260802-NNNN
-// 待核准场景（R2-S03 / R3-S08 试算）不生成正式线索。
+// 待核准场景（R2-S03）不生成正式线索。
 // 暂不可监测场景（R3-S01）当前不生成新线索。
 // ============================================================
 
@@ -554,6 +554,11 @@ export const clues: AbnormalBehaviorClue[] = [
       { time: '8月1日 15:00', event: '完成事实核实' },
       { time: '8月2日 10:00', event: '进入专业影响核查' },
     ],
+    // 来源数据更新提示：不自动关闭线索、不自动撤销认定、不修改分类处置
+    dataUpdateNotice: {
+      text: '来源系统修正7月28-31日成交电量，本线索相关成交记录需重新核对。',
+      reVerifyFacts: ['买卖价差（账面差额 55元/MWh）', '成交电量对影响程度的影响'],
+    },
   },
 
   // ---- XS-20260802-0015: R3-S02, 待核实, 严重 ----

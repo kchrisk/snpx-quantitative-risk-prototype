@@ -199,10 +199,10 @@ export const scenarios: MonitoringScenario[] = [
     name: '高买低卖或大额异常交易',
     riskDomain: '成交与出清',
     monitorTarget: '经营主体',
-    ruleStatus: '待核准',
+    ruleStatus: '已生效',
     runStatus: '正常',
     description:
-      '识别经营主体在同一交易日或相邻时段高价买入、低价卖出，或单笔大额成交明显偏离市场水平的行为。当前判断口径仍处于业务评审阶段，形成试算结果供评审。',
+      '识别经营主体在同一交易日或相邻时段高价买入、低价卖出，或单笔大额成交明显偏离市场水平的行为。当前正式规则已生效用于正式监测；对口径细化仍保留候选试算供业务评审。',
     applicableScope: '参与现货及双边交易的全部主体',
     dataUpdateTime: '2026-08-02T16:10:00+08:00',
     recentResultCount: 2,

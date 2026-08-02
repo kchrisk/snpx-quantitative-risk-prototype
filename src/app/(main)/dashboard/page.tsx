@@ -1,140 +1,153 @@
 'use client'
 
+import { Suspense, useMemo } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { AlertTriangle } from 'lucide-react'
-import Link from 'next/link'
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from 'recharts'
+import { parseListParams, updateParam, buildListQuery } from '@/lib/search-params'
+import { getDashboardView } from '@/mocks'
+import { TIME_RANGES, RISK_DOMAINS, type TimeRange } from '@/config/filter-options'
 
-// Deterministic prototype data
-const DASHBOARD_DATA = {
-  dataUpdateTime: '2026年8月2日 18:00',
-  lastCalcTime: '2026-08-02 18:10',
-  scenarioRunSummary: { total: 18, normal: 16, affected: 2, unmonitorable: 0 },
-  newFormalResults: 42,
-  newFormalResultsChange: 8,
-  newClues: 5,
-  newCluesSystem: 4,
-  newCluesOther: 1,
-  activeClues: 18,
-  verifyingCount: 7,
-  pendingVerify: 6,
-  otherStage: 5,
-  nearingDeadline: 4,
-  overdue: 2,
-  involvedEntities: 32,
-  entitiesWithActiveClues: 8,
-  entitiesMultiScenario: 6,
-  attentionItems: [
-    { id: 1, text: '2条异常行为线索已经超期', detail: '1条处于事实核实阶段，1条处于分类处置阶段', link: '/clues?deadlineStatus=overdue', linkText: '查看超期线索' },
-    { id: 2, text: 'R6-S05新增1条严重预警线索', detail: '某接口凭证短时间高频访问并发生权限范围外请求，当前处于事实核实阶段', link: '/clues?monitoringLevel=严重', linkText: '查看线索' },
-    { id: 3, text: 'R3-S01因市场均价延迟暂不可监测', detail: '现货市场成交均价延迟，8月2日相关价格偏离结果尚未形成', link: '/data-operations', linkText: '查看问题' },
-    { id: 4, text: 'R2-S10近7天结果增加，涉及6家主体', detail: '共形成12条正式结果，其中2条已生成异常行为线索', link: '/scenarios/R2-S10', linkText: '查看场景' },
-  ],
-  scenarioDistribution: [
-    { domain: '交易申报与达成', resultCount: 24, clueCount: 3, entityCount: 18 },
-    { domain: '成交与出清', resultCount: 11, clueCount: 1, entityCount: 9 },
-    { domain: '技术访问与系统安全', resultCount: 7, clueCount: 1, entityCount: 5 },
-  ],
-  priorityClues: [
-    { id: 'XS-20260802-0003', entity: '陕西示范能源一公司', scenario: 'R2-S10', level: '一般', stage: '核实中', deadline: '2026-08-05', reason: '等待主体说明中' },
-    { id: 'XS-20260728-0006', entity: 'API技术服务主体A', scenario: 'R6-S05', level: '严重', stage: '核实中', deadline: '2026-07-30', reason: '已超期3个工作日' },
-    { id: 'XS-20260801-0011', entity: '陕西示范能源一公司、陕西示范能源二公司', scenario: 'R2-S03', level: '重复发生', stage: '待认定', deadline: '2026-08-03', reason: '即将到期' },
-    { id: 'XS-20260730-0008', entity: '西北示范售电公司', scenario: 'R3-S08', level: '待影响核查', stage: '处置中', deadline: '2026-08-08', reason: '待完成整改' },
-    { id: 'XS-20260725-0001', entity: '关中示范电力用户一', scenario: 'R2-S14', level: '无', stage: '待核实', deadline: '2026-08-10', reason: '新生成待分派' },
-  ],
-  recentEntities: [
-    { name: '陕西示范能源一公司', type: '发电企业', resultCount: 3, scenarios: 2, clueCount: 1, summary: '近7天涉及关门前撤回和成交价格偏离2个场景' },
-    { name: '西北示范售电公司', type: '售电公司', resultCount: 2, scenarios: 1, clueCount: 0, summary: '申报修改次数较自身近30日平均水平有所增加' },
-    { name: 'API技术服务主体A', type: '技术服务主体', resultCount: 2, scenarios: 1, clueCount: 1, summary: '1条访问异常相关线索处于事实核实阶段' },
-  ],
-  dataIssues: [
-    { summary: '现货市场均价延迟', impact: 'R3-S01暂不可监测，24条结果尚未形成', status: '处理中' },
-    { summary: '历史成交记录修正', impact: '6条结果待重算，1条线索待复核', status: '重算中' },
-    { summary: '12个账号未关联主体', impact: 'R2-S02、R6-S05部分受影响', status: '待处理' },
-  ],
-}
+function DashboardView() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const params = useMemo(() => parseListParams(searchParams), [searchParams])
 
-export default function DashboardPage() {
+  const timeRange: TimeRange = params.timeRange === '近30天' ? '近30天' : '近7天'
+  const riskDomain = params.riskDomain ?? undefined
+
+  const view = useMemo(() => getDashboardView(timeRange, riskDomain), [timeRange, riskDomain])
+
+  const setParam = (key: string, value?: string | null) => {
+    router.replace(`/dashboard${updateParam(searchParams, key, value)}`, { scroll: false })
+  }
+
+  const drill = (href: string, extra?: Record<string, string>) => {
+    const q = buildListQuery({ ...extra, timeRange })
+    router.push(`${href}${q}`)
+  }
+
+  const h = view.health
+  const c = view.core
+
   return (
     <div className="space-y-5">
-      {/* Page Header */}
+      {/* 页面标题 */}
       <div>
         <h1 className="text-xl font-bold text-gray-900">风险监测驾驶舱</h1>
         <p className="text-sm text-gray-500 mt-0.5">汇总市场监测发现、异常行为线索、办理进展和监测运行情况</p>
       </div>
 
-      {/* Scope & Time */}
+      {/* 全局筛选与数据更新时间 */}
       <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
-        <span>业务数据更新至：{DASHBOARD_DATA.dataUpdateTime}</span>
-        <span>｜</span>
-        <span>最近一次场景计算：{DASHBOARD_DATA.lastCalcTime}</span>
-        <span>｜</span>
-        <span className="font-medium">统计范围：近7天</span>
-      </div>
-
-      {/* Monitoring Health */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 text-sm text-blue-800">
-        {DASHBOARD_DATA.scenarioRunSummary.affected > 0 ? (
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4" />
-            <span>
-              当前{DASHBOARD_DATA.scenarioRunSummary.normal}个场景正常运行，{DASHBOARD_DATA.scenarioRunSummary.affected}个场景部分受影响。部分结果可能不完整。
-            </span>
-            <Link href="/data-operations" className="underline ml-2 text-blue-600">查看运行问题</Link>
+        <span>时间范围</span>
+        <select className="border rounded px-1.5 py-1" value={timeRange} onChange={e => setParam('timeRange', e.target.value)}>
+          {TIME_RANGES.map(r => <option key={r} value={r}>{r}</option>)}
+        </select>
+        <span>风险域</span>
+        <select className="border rounded px-1.5 py-1" value={riskDomain ?? ''} onChange={e => setParam('riskDomain', e.target.value || null)}>
+          <option value="">全部</option>
+          {RISK_DOMAINS.filter(d => d !== '其他').map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <span className="ml-auto text-gray-400">业务数据更新至：{view.dataUpdateInfo.businessDataTo}</span>
+        <span className="text-gray-400">｜访问日志更新至：{view.dataUpdateInfo.accessLogTo}</span>
+        <span className="text-gray-400">｜最近一次场景计算：{view.dataUpdateInfo.lastScenarioCalc}</span>
+        <span className="font-medium">统计范围：{view.dataUpdateInfo.timeRange}</span>
+        <details className="text-[10px] text-gray-400">
+          <summary className="cursor-pointer">查看统计口径</summary>
+          <div className="absolute z-10 mt-1 w-[420px] bg-white border rounded shadow p-3 space-y-1">
+            <p>· 新增风险监测结果：{timeRange}内新形成的正式有效结果（当前版本，试算不计入）。</p>
+            <p>· 新增异常行为线索：{timeRange}内新形成的主承办线索，按系统监测/其他来源区分。</p>
+            <p>· 当前在办线索：排除已办结与合并关闭的全部在办线索（存量）。</p>
+            <p>· 涉及市场主体：对正式结果涉及主体去重；主体组合分别计入但不创建虚拟主体。</p>
+            <p>· 数据问题独立统计，不进入结果和线索数量；受影响时相关数字标注“可能不完整”。</p>
           </div>
-        ) : (
-          <span>{DASHBOARD_DATA.scenarioRunSummary.total}个风险监测场景均正常运行，当前数据更新至18:00。</span>
-        )}
+        </details>
       </div>
 
-      {/* Summary Text */}
+      {/* 监测运行提示：先说明监测是否可靠 */}
+      <div className={`rounded-lg px-4 py-2.5 text-sm ${h.hasImpact ? 'bg-yellow-50 border border-yellow-200 text-yellow-800' : 'bg-green-50 border border-green-200 text-green-800'}`}>
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4" />
+          <span>{h.note}</span>
+          {h.hasImpact && (
+            <Link href="/data-operations" className="underline ml-2 text-yellow-700">查看运行问题</Link>
+          )}
+        </div>
+      </div>
+
+      {/* 首页事实摘要：固定模板，只陈述事实 */}
       <p className="text-sm text-gray-600 bg-white rounded-lg border px-4 py-2.5">
-        近7天形成{DASHBOARD_DATA.newFormalResults}条正式风险监测结果，其中{DASHBOARD_DATA.newClues}条形成异常行为线索。
-        当前{DASHBOARD_DATA.activeClues}条线索在办，{DASHBOARD_DATA.overdue}条已超期；R3-S01受数据延迟影响。
+        {view.factSummary}
       </p>
 
-      {/* Core Metrics */}
+      {/* 五个核心数字 */}
       <div className="grid grid-cols-5 gap-4">
         <MetricCard
           label="新增风险监测结果"
-          value={`${DASHBOARD_DATA.newFormalResults}条`}
-          subtitle={`较前7天增加${DASHBOARD_DATA.newFormalResultsChange}条；达到线索条件5条`}
+          value={`${c.newFormalResults}条`}
+          subtitle={`较${timeRange === '近7天' ? '前7天' : '前30天'}${c.newFormalResultsChange >= 0 ? '增加' : '减少'}${Math.abs(c.newFormalResultsChange)}条；达到线索条件${c.reachConditionCount}条｜关注结果${c.followUpCount}条`}
           href="/monitoring-results"
+          extra={{ resultType: 'formal' }}
+          onClick={drill}
+          note={h.hasImpact ? '统计可能不完整' : undefined}
         />
         <MetricCard
           label="新增异常行为线索"
-          value={`${DASHBOARD_DATA.newClues}条`}
-          subtitle={`系统监测：${DASHBOARD_DATA.newCluesSystem}条；监管转办：${DASHBOARD_DATA.newCluesOther}条`}
+          value={`${c.newClues}条`}
+          subtitle={`系统监测：${c.newCluesSystem}条｜其他来源：${c.newCluesOther}条`}
           href="/clues"
+          extra={{ tab: 'active' }}
+          onClick={drill}
         />
         <MetricCard
           label="当前在办线索"
-          value={`${DASHBOARD_DATA.activeClues}条`}
-          subtitle={`待核实${DASHBOARD_DATA.pendingVerify}条｜核实中${DASHBOARD_DATA.verifyingCount}条`}
+          value={`${c.activeClues}条`}
+          subtitle={`待核实${c.pendingVerify}条｜核实中${c.verifying}条｜其他阶段${c.otherStage}条`}
           href="/clues"
+          extra={{ tab: 'active' }}
+          onClick={drill}
         />
         <MetricCard
-          label="办理期限"
-          value={`临期${DASHBOARD_DATA.nearingDeadline} 超期${DASHBOARD_DATA.overdue}`}
-          subtitle="即将到期4条｜已超期2条"
-          href="/clues?deadlineStatus=overdue"
-          variant="warning"
+          label="临期和超期事项"
+          value={`临期${c.nearingDeadline} 超期${c.overdue}`}
+          subtitle={`即将到期${c.nearingDeadline}条｜已超期${c.overdue}条`}
+          href="/clues"
+          extra={{ tab: 'active', deadlineStatus: c.overdue > 0 ? '已超期' : '临期' }}
+          onClick={drill}
+          variant={c.overdue > 0 ? 'danger' : c.nearingDeadline > 0 ? 'warning' : 'normal'}
         />
         <MetricCard
           label="涉及市场主体"
-          value={`${DASHBOARD_DATA.involvedEntities}家`}
-          subtitle={`存在在办线索${DASHBOARD_DATA.entitiesWithActiveClues}家｜多场景${DASHBOARD_DATA.entitiesMultiScenario}家`}
+          value={`${c.involvedEntities}家`}
+          subtitle={`存在在办线索${c.entitiesWithActiveClues}家｜涉及多场景${c.entitiesWithMultiScenarios}家`}
           href="/market-entities"
+          onClick={drill}
         />
       </div>
 
-      {/* Attention Items */}
+      {/* 当前需要关注 */}
       <Card>
-        <CardHeader><CardTitle className="text-base">当前需要关注</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          {DASHBOARD_DATA.attentionItems.map((item) => (
-            <div key={item.id} className="flex items-start gap-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <span className="text-lg font-bold text-yellow-700 mt-0.5 w-5 shrink-0">{item.id}</span>
+        <CardHeader>
+          <CardTitle className="text-base">当前需要关注</CardTitle>
+          <p className="text-xs text-gray-500">按办理优先级排序：超期 → 临期 → 正式严重预警 → 数据更新待重新核实 → 新生成未核实 → 暂不可监测</p>
+        </CardHeader>
+        <CardContent className="space-y-2.5">
+          {view.attentionItems.map((item, i) => (
+            <div key={`${item.key}-${i}`} className="flex items-start gap-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <span className="text-lg font-bold text-yellow-700 mt-0.5 w-5 shrink-0">{i + 1}</span>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-gray-900">{item.text}</div>
                 <div className="text-xs text-gray-500 mt-0.5">{item.detail}</div>
@@ -147,141 +160,119 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Charts Row */}
+      {/* 趋势 + 办理情况 */}
       <div className="grid grid-cols-2 gap-5">
-        {/* Trend */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">监测发现变化</CardTitle>
-            <p className="text-xs text-gray-500">近7天正式风险监测结果与异常行为线索新增数量</p>
+            <p className="text-xs text-gray-500">单位：条（{timeRange} 当期新增，不混合累计）</p>
           </CardHeader>
           <CardContent>
-            <div className="h-40 flex items-end gap-6 px-4">
-              {[
-                { day: '7/27', results: 4, clues: 0 },
-                { day: '7/28', results: 5, clues: 1 },
-                { day: '7/29', results: 3, clues: 0 },
-                { day: '7/30', results: 6, clues: 1 },
-                { day: '7/31', results: 7, clues: 1 },
-                { day: '8/01', results: 5, clues: 0 },
-                { day: '8/02', results: 12, clues: 2 },
-              ].map((d) => (
-                <div key={d.day} className="flex-1 flex flex-col items-center gap-1">
-                  <div className="w-full flex flex-col items-center gap-0.5">
-                    <div className="w-full bg-blue-200 rounded-t" style={{ height: `${d.results * 8}px` }} title={`结果${d.results}`} />
-                    <div className="w-full bg-orange-300 rounded-t" style={{ height: `${d.clues * 10}px` }} title={`线索${d.clues}`} />
-                  </div>
-                  <span className="text-[10px] text-gray-400">{d.day}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-center gap-4 mt-2 text-xs text-gray-500">
-              <span className="flex items-center gap-1"><span className="w-3 h-2 bg-blue-200 inline-block" /> 正式结果 42条</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-2 bg-orange-300 inline-block" /> 新增线索 5条</span>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={view.trend} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="results" name="正式风险监测结果" fill="#3b82f6" radius={[3, 3, 0, 0]} onClick={(d) => drill('/monitoring-results', { resultType: 'formal', dateFrom: String(d?.date).slice(0, 10), dateTo: String(d?.date).slice(0, 10) })} />
+                  <Bar dataKey="clues" name="新增异常行为线索" fill="#fb923c" radius={[3, 3, 0, 0]} onClick={(d) => drill('/clues', { tab: 'active', dateFrom: String(d?.date).slice(0, 10), dateTo: String(d?.date).slice(0, 10) })} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              近7天正式风险监测结果共{DASHBOARD_DATA.newFormalResults}条，8月2日数量最高；新增异常行为线索{DASHBOARD_DATA.newClues}条，主要来自R2-S10和R6-S05。
+              {timeRange}正式风险监测结果共{c.newFormalResults}条，新增异常行为线索{c.newClues}条。点击柱形可下钻至对应日期。
             </p>
           </CardContent>
         </Card>
 
-        {/* Clue Status */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">异常行为线索办理情况</CardTitle>
+            <p className="text-xs text-gray-500">单位：条（在办存量，按办理阶段分布）</p>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {[
-                { label: '待核实', count: 6, width: '40%', color: 'bg-blue-400' },
-                { label: '核实中', count: 7, width: '47%', color: 'bg-blue-500' },
-                { label: '待认定', count: 2, width: '13%', color: 'bg-yellow-500' },
-                { label: '已认定待处置', count: 1, width: '7%', color: 'bg-orange-400' },
-                { label: '处置中', count: 2, width: '13%', color: 'bg-orange-500' },
-              ].map((s) => (
-                <div key={s.label} className="flex items-center gap-3">
-                  <span className="text-xs text-gray-600 w-20">{s.label}</span>
-                  <div className="flex-1 h-5 bg-gray-100 rounded">
-                    <div className={`h-full ${s.color} rounded`} style={{ width: s.width }} />
-                  </div>
-                  <span className="text-xs font-medium w-6">{s.count}</span>
-                </div>
-              ))}
+            <div className="h-40">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={view.clueStages} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
+                  <YAxis type="category" dataKey="label" width={90} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="线索数" fill="#6366f1" radius={[0, 3, 3, 0]} onClick={(d) => drill('/clues', { tab: 'active', clueStage: String(d?.label) })} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <div className="flex gap-4 mt-3 text-xs text-gray-500">
-              <span>临期{DASHBOARD_DATA.nearingDeadline}条</span>
-              <span>超期{DASHBOARD_DATA.overdue}条</span>
-              <span>一般3条 <span className="text-gray-400">|</span> 严重1条（适用线索）</span>
+            <div className="flex flex-wrap gap-4 mt-2 text-xs text-gray-500">
+              <span>办理期限：正常{view.deadlineInfo.normal}｜临期{view.deadlineInfo.nearing}｜超期{view.deadlineInfo.overdue}</span>
+              <span>正式监测等级（适用线索{view.levelInfo.applicableTotal}条）：一般{view.levelInfo.general}｜严重{view.levelInfo.serious}</span>
             </div>
+            <p className="text-xs text-gray-500 mt-1">
+              仅统计规则正式定义一般/严重等级的线索；其他线索按场景办理阶段管理，不纳入等级统计。
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Distribution Row */}
+      {/* 风险域与场景分布 */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">监测结果与线索分布</CardTitle>
+          <p className="text-xs text-gray-500">单位：条（{timeRange}正式结果与在办线索，按风险域）</p>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {DASHBOARD_DATA.scenarioDistribution.map((d) => (
-              <div key={d.domain} className="flex items-center gap-3">
-                <span className="text-xs text-gray-600 w-28">{d.domain}</span>
-                <div className="flex-1 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-gray-400 w-8">结果{d.resultCount}</span>
-                    <div className="flex-1 h-3 bg-gray-100 rounded">
-                      <div className="h-full bg-blue-300 rounded" style={{ width: `${(d.resultCount / 24) * 100}%` }} />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-gray-400 w-8">线索{d.clueCount}</span>
-                    <div className="flex-1 h-3 bg-gray-100 rounded">
-                      <div className="h-full bg-orange-300 rounded" style={{ width: `${(d.clueCount / 3) * 100}%` }} />
-                    </div>
-                  </div>
-                </div>
-                <span className="text-[10px] text-gray-400 w-16">涉及主体{d.entityCount}家</span>
-              </div>
-            ))}
+          <div className="h-40">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={view.distribution} layout="vertical" margin={{ top: 4, right: 16, left: 20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
+                <YAxis type="category" dataKey="domain" width={120} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="resultCount" name="正式风险监测结果" fill="#3b82f6" radius={[0, 3, 3, 0]} onClick={(d) => drill('/monitoring-results', { resultType: 'formal', riskDomain: String(d?.domain) })} />
+                <Bar dataKey="clueCount" name="在办线索" fill="#fb923c" radius={[0, 3, 3, 0]} onClick={(d) => drill('/clues', { tab: 'active', riskDomain: String(d?.domain) })} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <Link href="/scenarios" className="text-xs text-blue-600 hover:underline mt-3 inline-block">
-            查看全部风险监测场景 →
-          </Link>
+          <p className="text-xs text-gray-500 mt-2">
+            {view.distribution.length > 0
+              ? `${timeRange}风险监测结果主要集中在“${view.distribution[0].domain}”类场景，占当前正式结果的大多数。点击柱形可下钻查看该风险域结果或线索。`
+              : '当前筛选条件下暂无分布数据。'}
+          </p>
+          <Link href="/scenarios" className="text-xs text-blue-600 hover:underline mt-1 inline-block">查看全部风险监测场景 →</Link>
         </CardContent>
       </Card>
 
-      {/* Bottom Row */}
+      {/* 优先办理线索 + 近期涉及主体 */}
       <div className="grid grid-cols-2 gap-5">
-        {/* Priority Clues */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">优先办理线索</CardTitle>
-            <Link href="/clues" className="text-xs text-blue-600 hover:underline">查看全部</Link>
+            <Link href="/clues?tab=active" className="text-xs text-blue-600 hover:underline">查看全部</Link>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {DASHBOARD_DATA.priorityClues.map((c) => (
-                <Link key={c.id} href={`/clues/${c.id}`} className="block p-2.5 border rounded hover:bg-gray-50">
+              {view.priorityClues.map(cl => (
+                <Link key={cl.id} href={`/clues/${cl.id}`} className="block p-2.5 border rounded hover:bg-gray-50">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-900">{c.id} {c.entity}</span>
-                    <Badge variant="outline" className="text-[10px]">{c.stage}</Badge>
+                    <span className="text-xs font-medium text-gray-900">{cl.id} {cl.entity}</span>
+                    <Badge variant="outline" className="text-[10px]">{cl.stage}</Badge>
                   </div>
-                  <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-500">
-                    <span>{c.scenario}</span>
+                  <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-500 flex-wrap">
+                    <span>{cl.scenario}</span>
                     <span>|</span>
-                    <span>{c.level}</span>
+                    <span>{cl.level}</span>
                     <span>|</span>
-                    <span>{c.deadline}到期</span>
+                    <span className={cl.deadlineStatus === '已超期' ? 'text-red-600 font-medium' : cl.deadlineStatus === '临期' ? 'text-yellow-600 font-medium' : ''}>{cl.deadline}到期</span>
                   </div>
-                  <p className="text-[10px] text-gray-400 mt-0.5">{c.reason}</p>
+                  <p className="text-[10px] text-gray-400 mt-0.5">{cl.reason}</p>
                 </Link>
               ))}
             </div>
           </CardContent>
         </Card>
 
-        {/* Recent Entities */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">近期涉及主体</CardTitle>
@@ -289,8 +280,8 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {DASHBOARD_DATA.recentEntities.map((e, i) => (
-                <Link key={i} href="/market-entities/ENT-0001" className="block p-2.5 border rounded hover:bg-gray-50">
+              {view.recentEntities.map(e => (
+                <Link key={e.id} href={`/market-entities/${e.id}`} className="block p-2.5 border rounded hover:bg-gray-50">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-gray-900">{e.name}</span>
                     <span className="text-[10px] text-gray-400">{e.type}</span>
@@ -298,7 +289,7 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-500">
                     <span>结果{e.resultCount}条</span>
                     <span>场景{e.scenarios}个</span>
-                    {e.clueCount > 0 && <span className="text-orange-600">线索{e.clueCount}条</span>}
+                    {e.clueCount > 0 && <span className="text-orange-600">在办线索{e.clueCount}条</span>}
                   </div>
                   <p className="text-[10px] text-gray-400 mt-0.5">{e.summary}</p>
                 </Link>
@@ -308,7 +299,7 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Data Issues */}
+      {/* 监测运行影响 */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">监测运行影响</CardTitle>
@@ -316,14 +307,17 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="divide-y">
-            {DASHBOARD_DATA.dataIssues.map((issue, i) => (
-              <div key={i} className="flex items-center justify-between py-2 first:pt-0">
+            {view.dataIssues.length === 0 && <p className="text-sm text-gray-400 py-2">当前未发现影响风险监测业务的数据或运行问题。</p>}
+            {view.dataIssues.map(issue => (
+              <Link key={issue.id} href={`/data-operations?issueId=${issue.id}`} className="flex items-center justify-between py-2 first:pt-0 hover:bg-gray-50">
                 <div className="flex-1 min-w-0">
                   <span className="text-sm font-medium text-gray-800">{issue.summary}</span>
-                  <span className="text-xs text-gray-500 ml-3">{issue.impact}</span>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    影响场景：{issue.affectedScenarios}｜待形成或待重算结果：{issue.pendingRecalc}条{issue.affectsClue ? '｜影响在办线索' : ''}
+                  </div>
                 </div>
                 <Badge variant="secondary" className="text-[10px] shrink-0 ml-2">{issue.status}</Badge>
-              </div>
+              </Link>
             ))}
           </div>
         </CardContent>
@@ -332,19 +326,45 @@ export default function DashboardPage() {
   )
 }
 
-function MetricCard({ label, value, subtitle, href, variant = 'normal' }: {
+function MetricCard({
+  label,
+  value,
+  subtitle,
+  href,
+  extra,
+  onClick,
+  variant = 'normal',
+  note,
+}: {
   label: string
   value: string
   subtitle: string
   href: string
+  extra?: Record<string, string>
+  onClick: (href: string, extra?: Record<string, string>) => void
   variant?: 'normal' | 'warning' | 'danger'
+  note?: string
 }) {
   const borders = { normal: 'border-gray-200', warning: 'border-yellow-400', danger: 'border-red-400' }
   return (
-    <Link href={href} className={`bg-white rounded-lg border ${borders[variant]} p-4 hover:shadow-sm transition-shadow block`}>
-      <div className="text-xs text-gray-500">{label}</div>
+    <button
+      onClick={() => onClick(href, extra)}
+      className={`bg-white rounded-lg border ${borders[variant]} p-4 hover:shadow-sm transition-shadow block text-left w-full`}
+    >
+      <div className="flex items-center gap-1 text-xs text-gray-500">
+        {label}
+        {note && <Badge className="text-[9px] bg-amber-100 text-amber-800">统计可能不完整</Badge>}
+      </div>
       <div className="text-2xl font-bold text-gray-900 mt-1">{value}</div>
       <div className="text-[10px] text-gray-400 mt-1">{subtitle}</div>
-    </Link>
+    </button>
+  )
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-gray-400">正在加载风险监测驾驶舱…</div>}>
+      <DashboardView />
+    </Suspense>
   )
 }

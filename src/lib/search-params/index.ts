@@ -14,6 +14,13 @@ import {
   ENTITY_TYPES,
   PARTICIPATION_STATUSES,
   MONITORING_DATA_CATEGORIES,
+  DATA_ISSUE_TYPES,
+  IMPACT_LEVELS,
+  ISSUE_STATUSES,
+  DATA_CATEGORIES,
+  FORMAL_RULE_STATUSES,
+  RULE_PURPOSES,
+  KNOWLEDGE_TAB_VALUES,
   type TimeRange,
 } from '@/config/filter-options'
 
@@ -55,7 +62,7 @@ export interface ListParams {
   owner?: string
   keyword?: string
   sort?: string
-  /** P04 页签：active 在办 / closed 已办结；D04 页签：overview/…/records */
+  /** 页签：P04 active/closed；D04 overview/…/records；P07 current/history；P08 六个知识页签 slug */
   tab?:
     | 'active'
     | 'closed'
@@ -65,6 +72,14 @@ export interface ListParams {
     | 'clues'
     | 'relationships'
     | 'records'
+    | 'current'
+    | 'history'
+    | 'formal-rules'
+    | 'candidate-rules'
+    | 'comparison-refs'
+    | 'regulations'
+    | 'business-terms'
+    | 'case-experiences'
   /** 来源上下文标识，如 from=scenario / from=result */
   from?: string
   /** P05 主体类型筛选 */
@@ -105,6 +120,38 @@ export interface ListParams {
   resultId?: string
   /** P06 来源：异常行为线索ID */
   clueId?: string
+  /** P07 数据问题类型 */
+  issueType?: string
+  /** P07 数据问题影响程度 */
+  impactLevel?: string
+  /** P07 数据问题处理状态 */
+  processingStatus?: string
+  /** P07 是否影响异常行为线索：1 有 / 0 无 */
+  affectsClue?: '1' | '0'
+  /** P07 问题详情定位 */
+  issueId?: string
+  /** P07 数据分类 */
+  dataCategory?: string
+  /** P08 内容类型（六页签内进一步细分） */
+  contentType?: string
+  /** P08 通用状态筛选 */
+  status?: string
+  /** P08 生效时间（近7天/近30天/近90天等） */
+  effectiveTime?: string
+  /** P08 正式规则详情定位 */
+  ruleId?: string
+  /** P08 监管制度详情定位 */
+  documentId?: string
+  /** P08 业务口径详情定位 */
+  termId?: string
+  /** P08 案例详情定位 */
+  caseId?: string
+  /** P08 比较参考详情定位 */
+  refId?: string
+  /** P08 正式规则详情：D02 带入的规则版本（定位历史版本） */
+  ruleVersion?: string
+  /** P08 制度条款定位 */
+  clauseId?: string
 }
 
 const LIST_PARAM_KEYS: (keyof ListParams)[] = [
@@ -149,6 +196,22 @@ const LIST_PARAM_KEYS: (keyof ListParams)[] = [
   'operatorName',
   'agencyName',
   'relationStatus',
+  'issueType',
+  'impactLevel',
+  'processingStatus',
+  'affectsClue',
+  'issueId',
+  'dataCategory',
+  'contentType',
+  'status',
+  'effectiveTime',
+  'ruleId',
+  'documentId',
+  'termId',
+  'caseId',
+  'refId',
+  'ruleVersion',
+  'clauseId',
 ]
 
 type WhitelistMap = Partial<Record<keyof ListParams, readonly string[]>>
@@ -176,6 +239,9 @@ const WHITELISTS: WhitelistMap = {
     'clues',
     'relationships',
     'records',
+    'current',
+    'history',
+    ...KNOWLEDGE_TAB_VALUES,
   ],
   entityType: ENTITY_TYPES,
   participationStatus: PARTICIPATION_STATUSES,
@@ -184,6 +250,12 @@ const WHITELISTS: WhitelistMap = {
   category: MONITORING_DATA_CATEGORIES.map(c => c.slug),
   accountEntityType: ENTITY_TYPES,
   relationStatus: ['已确认', '已备案', '待核实', '已失效', '存在争议'],
+  issueType: DATA_ISSUE_TYPES,
+  impactLevel: IMPACT_LEVELS,
+  processingStatus: ISSUE_STATUSES,
+  affectsClue: ['1', '0'],
+  dataCategory: DATA_CATEGORIES,
+  contentType: [...DATA_ISSUE_TYPES, ...RULE_PURPOSES, ...FORMAL_RULE_STATUSES],
 }
 
 /** 自由文本参数：不校验枚举，但拒绝超长值 */
@@ -207,7 +279,18 @@ const FREE_KEYS: (keyof ListParams)[] = [
   'agencyName',
   'resultId',
   'clueId',
+  'status',
+  'effectiveTime',
+  'issueId',
+  'ruleId',
+  'documentId',
+  'termId',
+  'caseId',
+  'refId',
+  'ruleVersion',
+  'clauseId',
 ]
+
 const MAX_LENGTH = 64
 
 function isAllowed(key: keyof ListParams, value: string): boolean {
@@ -227,8 +310,9 @@ export function parseListParams(search: URLSearchParams): ListParams {
     // 类型收窄：已知枚举键
     if (key === 'resultType' && (raw === 'formal' || raw === 'trial')) {
       result.resultType = raw
-    } else if (key === 'tab' && (raw === 'active' || raw === 'closed')) {
-      result.tab = raw
+    } else if (key === 'tab' && typeof raw === 'string') {
+      // 页签值已通过 WHITELISTS 校验
+      result.tab = raw as ListParams['tab']
     } else if (key === 'timeRange' && (raw === '近7天' || raw === '近30天')) {
       result.timeRange = raw
     } else {

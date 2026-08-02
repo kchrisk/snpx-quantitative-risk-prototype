@@ -174,3 +174,80 @@ export const RELATION_KINDS = [
 
 /** 主体关系状态（统一五种状态） */
 export const ENTITY_RELATION_STATUSES = ['已确认', '已备案', '待核实', '已失效', '存在争议'] as const
+
+// ============================================================
+// P07 数据运行监测 筛选选项
+// ============================================================
+
+export const DATA_ISSUE_TYPES = [
+  '数据缺失',
+  '数据延迟',
+  '数据不完整',
+  '数据冲突',
+  '关系未关联',
+  '计算失败',
+  '规则运行异常',
+  '数据修正',
+] as const
+
+export const IMPACT_LEVELS = ['部分受影响', '暂不可监测', '待确认影响'] as const
+
+export const ISSUE_STATUSES = [
+  '待处理',
+  '处理中',
+  '待确认影响',
+  '已恢复待重算',
+  '重算中',
+  '待业务复核',
+  '已完成',
+] as const
+
+export const DATA_CATEGORIES = [
+  '交易申报',
+  '成交与出清',
+  '市场运行参考',
+  '主体与账号',
+  '系统访问',
+  '计算任务',
+  '规则运行',
+] as const
+
+// ============================================================
+// P08 规则与知识 筛选选项
+// ============================================================
+
+export const FORMAL_RULE_STATUSES = ['已生效', '即将生效', '即将失效', '已被替代', '已停止使用'] as const
+
+export const CANDIDATE_STAGES = [
+  '业务设计',
+  '数据核实',
+  '历史试算',
+  '业务评审',
+  '审批中',
+  '已批准待生效',
+] as const
+
+export const COMPARISON_STATUSES = ['可用', '部分数据受影响', '暂不可用', '正在更新', '已停止使用'] as const
+
+export const DOCUMENT_STATUSES = ['现行有效', '已修订', '已废止', '尚未生效', '征求意见稿'] as const
+
+export const RULE_PURPOSES = [
+  '形成风险监测结果',
+  '生成异常行为线索',
+  '确定监测等级',
+  '确定场景阶段',
+  '分类处置参考',
+  '业务范围判断',
+] as const
+
+/** P08 六页签的 URL slug 值 */
+export const KNOWLEDGE_TAB_SLUGS = {
+  'formal-rules': '正式规则',
+  'candidate-rules': '待核准口径',
+  'comparison-refs': '比较参考',
+  regulations: '监管制度',
+  'business-terms': '业务口径',
+  'case-experiences': '案例经验',
+} as const
+
+export const KNOWLEDGE_TAB_VALUES = Object.keys(KNOWLEDGE_TAB_SLUGS)

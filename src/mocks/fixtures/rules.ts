@@ -27,6 +27,23 @@ export const formalRules: FormalRule[] = [
     ],
     exclusionScenarios: ['计划内检修停机导致的申报调整', '系统故障导致的重复提交', '经核实成立的公开市场信息调整'],
     resultDescription: '满足线索条件时形成“达到线索生成条件”正式结果并关联生成异常行为线索。',
+    conditionsRelation: '同时满足：时间窗口、撤回次数和调价幅度共同判断',
+    formula:
+      '有效撤回次数 ≥ 4 且 最大调价幅度 ≥ 30% 且 行为发生于关门前2小时规定窗口内 → 达到线索生成条件；其中任一不满足则按关注/留存结果处理。',
+    verificationReasonableScenarios: [
+      '交易规则或系统参数临时调整导致的申报变化',
+      '经营主体根据公开市场信息正常调整申报（需材料核实）',
+      '撤回记录是否属于有效申报需要进一步确认',
+    ],
+    versionHistory: [
+      { version: '1.0.0', effectiveDate: '2026-03-01', status: '已停止使用', majorChange: '初始版本' },
+      { version: '1.1.0', effectiveDate: '2026-04-15', status: '已被替代', majorChange: '补充有效撤回口径与数据要求' },
+      { version: '1.2.0', effectiveDate: '2026-06-01', status: '已生效', majorChange: '引入十段报价完整性要求，明确条件组合关系' },
+    ],
+    clauseRefs: [
+      { documentId: 'REG-001', clauseId: 'clause-28', clauseTitle: '第二十八条 异常申报行为监测' },
+      { documentId: 'REG-002', clauseId: 'clause-15', clauseTitle: '第十五条 申报修改与撤回' },
+    ],
   },
   {
     id: 'RL-R2S10-002',
@@ -46,6 +63,18 @@ export const formalRules: FormalRule[] = [
     ],
     exclusionScenarios: [],
     resultDescription: '根据历史记录和关联情况综合确定监测等级，等级不等于认定结论。',
+    conditionsRelation: '按首次触发/再次触发/提示函后触发逐级判断',
+    formula: '首次触发 → 首次发现；30日内再次触发 → 重复发生；已发提示函后再次触发 → 提示函后再次发生。',
+    verificationReasonableScenarios: [
+      '触发次数计算是否受无效申报影响需进一步核实',
+      '跨场景关联线索情况需要在等级确定时说明',
+    ],
+    versionHistory: [
+      { version: '1.0.0', effectiveDate: '2026-06-01', status: '已生效', majorChange: '初始版本' },
+    ],
+    clauseRefs: [
+      { documentId: 'REG-005', clauseId: 'clause-1', clauseTitle: '第一条 分级分类体系' },
+    ],
   },
   {
     id: 'RL-R2S11-001',
@@ -204,6 +233,19 @@ export const formalRules: FormalRule[] = [
     ],
     exclusionScenarios: ['电网故障或极端天气导致的正常价差', '节假日负荷特性变化'],
     resultDescription: '关键市场参考数据不足时不形成正式结果，进入数据运行监测。',
+    conditionsRelation: '同时满足：偏离方向、偏离幅度、连续偏离天数和关键数据条件',
+    formula:
+      '成交价高于或低于同场市场均价 ≥10% 且 连续偏离天数 ≥5日 → 达到线索生成条件；同场市场均价数据不完整时暂不形成正式结果。',
+    verificationReasonableScenarios: [
+      '主体机组特性导致的价格区间差异需要结合技术参数核实',
+      '节假日或极端天气导致的正常价差需要排除',
+    ],
+    versionHistory: [
+      { version: '1.0.0', effectiveDate: '2026-02-01', status: '已生效', majorChange: '初始版本' },
+    ],
+    clauseRefs: [
+      { documentId: 'REG-001', clauseId: 'clause-22', clauseTitle: '第二十二条 成交价格偏离监测' },
+    ],
   },
   {
     id: 'RL-R3S02-001',
@@ -272,6 +314,18 @@ export const formalRules: FormalRule[] = [
     ],
     exclusionScenarios: ['扣除合理成本后可解释的买卖行为'],
     resultDescription: '账面差额仅供解释，不自动输出利益输送结论。',
+    conditionsRelation: '同时满足：同日或相邻时段买卖 且 价差达阈值',
+    formula: '同日或相邻时段买入价高于卖出价 ≥15% → 关注；显著偏离市场水平且缺乏合理解释 → 触发线索条件。',
+    verificationReasonableScenarios: [
+      '跨时段交易的成本与税收影响需要核实',
+      '保底签约或套保安排需要材料说明',
+    ],
+    versionHistory: [
+      { version: '1.0.0', effectiveDate: '2026-05-15', status: '已生效', majorChange: '初始版本' },
+    ],
+    clauseRefs: [
+      { documentId: 'REG-001', clauseId: 'clause-30', clauseTitle: '第三十条 异常交易行为监管' },
+    ],
   },
   {
     id: 'RL-R6S04-001',
@@ -309,6 +363,21 @@ export const formalRules: FormalRule[] = [
     ],
     exclusionScenarios: ['已备案的数据同步任务', '已授权自动化任务'],
     resultDescription: '临时系统保护措施单独记录，与异常行为认定和正式分类处置分开。',
+    conditionsRelation: '任一满足：访问频率超阈值 或 发生越权请求；授权任务匹配作为加强判断因素',
+    formula: '访问频率超正常频次阈值 → 关注；发生越权请求 → 触发线索条件；未匹配已备案任务 → 加强判断。',
+    verificationReasonableScenarios: [
+      '技术重试或系统补数导致的短时高频需要核实',
+      '公开接口的正常业务查询需要排除',
+      '系统维护窗口期的合法访问需要说明',
+    ],
+    versionHistory: [
+      { version: '1.0.0', effectiveDate: '2026-01-01', status: '已被替代', majorChange: '初始版本' },
+      { version: '1.2.0', effectiveDate: '2026-03-15', status: '已被替代', majorChange: '补充权限范围外请求判断' },
+      { version: '1.3.0', effectiveDate: '2026-06-20', status: '已生效', majorChange: '明确授权任务匹配与临时保护措施记录要求' },
+    ],
+    clauseRefs: [
+      { documentId: 'REG-003', clauseId: 'clause-8', clauseTitle: '第八条 数据访问安全要求' },
+    ],
   },
   {
     id: 'RL-R6S04-002',
@@ -412,6 +481,10 @@ export const comparisonRefs: ComparisonReference[] = [
     status: '暂不可用',
     dataUpdateTime: '2026-08-01T18:00:00+08:00',
     description: '同场市场均价序列及分位数分布。因市场均价数据延迟当前暂不可用。',
+    useLimitation: '同场市场均价历史参考仅用于解释结果排序和辅助判断，不改变正式阈值或线索生成条件。',
+    affectsFormalJudgement: '不影响正式规则阈值判断（正式规则另有数据完整性校验）',
+    affectsExplanationOnly: '影响成交价格偏离相关结果的排序和解释说明',
+    affectedDataIssueId: 'DQ-20260802-0001',
   },
   {
     id: 'REF-R6S05-001',

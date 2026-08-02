@@ -27,6 +27,13 @@ const destinationColors: Record<string, string> = {
   数据修正后已更新: 'bg-cyan-100 text-cyan-800',
 }
 
+/** 从 ruleVersion 字符串（如 'RL-R2S10-001 v1.2.0'）提取规则ID与版本，供 P08 定位 */
+function parseRuleVersionRef(ruleVersion?: string): { ruleId?: string; version?: string } {
+  if (!ruleVersion) return {}
+  const m = ruleVersion.match(/^(RL-[A-Z0-9-]+)\s*v?([0-9.]+)/)
+  return m ? { ruleId: m[1], version: m[2] } : {}
+}
+
 export function ResultDetailView() {
   const { resultId } = useParams<{ resultId: string }>()
   const searchParams = useSearchParams()
@@ -145,7 +152,7 @@ export function ResultDetailView() {
           {isTrial ? (
             <div className="flex items-center gap-3">
               <Link
-                href={`/rules-knowledge?scenarioId=${result.scenarioId}`}
+                href={`/rules-knowledge?scenarioId=${result.scenarioId}&tab=candidate-rules`}
                 className="inline-flex items-center gap-1 bg-purple-600 text-white px-4 py-2 rounded text-sm hover:bg-purple-700"
               >
                 查看试算规则 <ExternalLink className="h-3 w-3" />
@@ -321,8 +328,11 @@ export function ResultDetailView() {
             <Link href={`/monitoring-data?resultId=${result.id}`} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
               <FileText className="h-3 w-3" /> 查看原始记录
             </Link>
-            <Link href={`/rules-knowledge?scenarioId=${result.scenarioId}`} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3" /> 查看规则依据
+            <Link
+              href={`/rules-knowledge?scenarioId=${result.scenarioId}&tab=formal-rules&ruleId=${parseRuleVersionRef(result.ruleVersion).ruleId ?? ''}&ruleVersion=${parseRuleVersionRef(result.ruleVersion).version ?? ''}`}
+              className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
+            >
+              <ShieldCheck className="h-3 w-3" /> 查看规则依据（定位形成时使用的版本）
             </Link>
           </div>
         </CardContent>

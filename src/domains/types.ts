@@ -329,6 +329,51 @@ export interface RecordSupportRelation {
   supports: string
 }
 
+export type ResultImpactType =
+  | '尚未形成结果'
+  | '已形成但辅助说明变化'
+  | '关键数值变化，需要生成新版本'
+  | '判断结果变化'
+  | '已生成线索，需要重新核实'
+
+export interface IssueScenarioImpact {
+  scenarioId: string
+  /** 该场景受影响的判断 */
+  affectedJudgement: string
+  /** 该场景仍可完成的判断 */
+  stillAvailable: string
+}
+
+export interface IssueResultImpact {
+  resultId: string
+  impactType: ResultImpactType
+  originalJudgement?: string
+  currentImpact: string
+  hasRecalculated: boolean
+  recalculatedJudgement?: string
+  needsBusinessReview: boolean
+}
+
+export interface IssueClueImpact {
+  clueId: string
+  affectedFacts: string
+  impactLevel: '部分受影响' | '待确认影响'
+  /** 是否需要暂停当前判断 */
+  needsPause: boolean
+  /** 是否需要补充核实 */
+  needsReverify: boolean
+  processingStatus: string
+}
+
+export interface IssueRecovery {
+  dataRestored: boolean
+  recalcDone: boolean
+  businessReviewDone: boolean
+  restoreTime?: string
+  recalcTime?: string
+  reviewTime?: string
+}
+
 export interface DataIssue {
   id: string
   discoveryTime: string
@@ -348,6 +393,22 @@ export interface DataIssue {
   impactDescription: string
   noImpactDescription: string
   processingHistory: { time: string; action: string; result: string }[]
+  /** 数据分类（P07 筛选：数据主题/来源分类） */
+  dataCategory?: string
+  /** 尚未形成的（待形成）结果数量，区别于“待重算”结果 */
+  pendingResultCount?: number
+  /** 受影响场景逐项说明 */
+  scenarioImpacts?: IssueScenarioImpact[]
+  /** 受影响结果逐项说明（含重算前后对比） */
+  resultImpacts?: IssueResultImpact[]
+  /** 受影响线索逐项说明 */
+  clueImpacts?: IssueClueImpact[]
+  /** 恢复、重算与业务复核状态 */
+  recovery?: IssueRecovery
+  /** 技术信息（P07 折叠区展示） */
+  technicalInfo?: Record<string, string>
+  /** 预计或要求完成时间 */
+  expectedResolutionTime?: string
 }
 
 export interface FormalRule {
@@ -369,6 +430,16 @@ export interface FormalRule {
   conditions: { item: string; requirement: string }[]
   exclusionScenarios: string[]
   resultDescription: string
+  /** 条件组合关系（同时满足 / 任一满足 / 加权累计） */
+  conditionsRelation?: string
+  /** 规则完整公式或技术表达（P08 折叠区展示） */
+  formula?: string
+  /** 办理中需要进一步核实的合理情形（区别于规则明确排除情形） */
+  verificationReasonableScenarios?: string[]
+  /** 规则版本记录（用于 D02→P08 历史版本追溯） */
+  versionHistory?: { version: string; effectiveDate: string; status: string; majorChange: string }[]
+  /** 来源制度条款定位 */
+  clauseRefs?: { documentId: string; clauseId?: string; clauseTitle: string }[]
 }
 
 export interface CandidateRule {
@@ -405,6 +476,24 @@ export interface ComparisonReference {
   status: '可用' | '部分数据受影响' | '暂不可用' | '正在更新' | '已停止使用'
   dataUpdateTime: string
   description: string
+  /** 使用限制说明（固定提示“不能替代正式规则”之外的具体限制） */
+  useLimitation?: string
+  /** 是否影响正式规则判断 */
+  affectsFormalJudgement?: string
+  /** 是否只影响解释和排序 */
+  affectsExplanationOnly?: string
+  /** 关联数据问题（跳转 P07） */
+  affectedDataIssueId?: string
+}
+
+/** 制度具体条款（P08 监管制度：制度原文 / 业务理解 / 系统承接方式） */
+export interface RegulatoryClause {
+  id: string
+  title: string
+  originalText: string
+  businessUnderstanding?: string
+  systemImplementation?: string
+  associatedRuleIds?: string[]
 }
 
 export interface RegulatoryDocument {
@@ -417,6 +506,12 @@ export interface RegulatoryDocument {
   scenarioIds: string[]
   associatedRuleIds: string[]
   content?: string
+  /** 业务理解（与制度原文分开，不能替代原文） */
+  businessUnderstanding?: string
+  /** 系统承接方式 */
+  systemImplementation?: string
+  /** 具体条款（支持“制度 → 具体条款 → 关联正式规则 → 关联场景”） */
+  clauses?: RegulatoryClause[]
 }
 
 export interface BusinessTerm {

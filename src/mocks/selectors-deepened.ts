@@ -1,0 +1,902 @@
+import type {
+  DataIssue,
+  MonitoringResult,
+  FormalRule,
+  CandidateRule,
+  ComparisonReference,
+  RegulatoryDocument,
+  BusinessTerm,
+  CaseExperience,
+  AbnormalBehaviorClue,
+} from '@/domains/types'
+import type { TimeRange } from '@/config/filter-options'
+import { dataIssues } from './fixtures/data-issues'
+import { results } from './fixtures/results'
+import { clues } from './fixtures/clues'
+import { scenarios } from './fixtures/scenarios'
+import { formalRules, candidateRules, comparisonRefs } from './fixtures/rules'
+import { regulatoryDocuments, businessTerms, caseExperiences } from './fixtures/knowledge'
+import {
+  getScenarioById,
+  getResultById,
+  getClueById,
+  getEntityDerivedStats,
+  getEntitiesByFilter,
+  sortEntitiesByPriority,
+  sortCluesByUrgency,
+  type EntityListFilter,
+} from './selectors'
+import { getTimeRangeBounds, RISK_DOMAINS } from '@/config/filter-options'
+
+// ============================================================
+// P07 数据运行监测 — 深化选择器
+// 所有统计来自 dataIssues fixture 与场景/结果/线索关联，
+// 不包含页面硬编码。同一根因多场景只建立一项主问题。
+// ============================================================
+
+export interface DataIssueQuery {
+  tab?: 'current' | 'history'
+  type?: string
+  impactLevel?: string
+  status?: string
+  affectedScenarioId?: string
+  affectsClue?: '1' | '0'
+  owner?: string
+  dataCategory?: string
+  dateFrom?: string
+  dateTo?: string
+  keyword?: string
+  timeRange?: TimeRange
+}
+
+/** 当前问题：尚未完成业务影响处理（status !== 已完成） */
+export function getCurrentDataIssues(filter?: DataIssueQuery): DataIssue[] {
+  const list = dataIssues.filter(d => d.status !== '已完成')
+  return applyIssueFilter(list, filter)
+}
+
+/** 历史问题：必须完成 恢复→影响确认→重算→线索检查→业务复核 后才进入 */
+export function getHistoricalDataIssues(filter?: DataIssueQuery): DataIssue[] {
+  const list = dataIssues.filter(d => d.status === '已完成')
+  return applyIssueFilter(list, filter)
+}
+
+function applyIssueFilter(list: DataIssue[], filter?: DataIssueQuery): DataIssue[] {
+  let out = [...list]
+  if (!filter) return out
+  if (filter.type) out = out.filter(d => d.type === filter.type)
+  if (filter.impactLevel) out = out.filter(d => d.impactLevel === filter.impactLevel)
+  if (filter.status) out = out.filter(d => d.status === filter.status)
+  if (filter.affectedScenarioId) out = out.filter(d => d.affectedScenarioIds.includes(filter.affectedScenarioId!))
+  if (filter.dataCategory) out = out.filter(d => d.dataCategory === filter.dataCategory)
+  if (filter.owner) out = out.filter(d => d.assignee.includes(filter.owner!))
+  if (filter.affectsClue === '1') out = out.filter(d => d.affectedClueIds.length > 0)
+  if (filter.affectsClue === '0') out = out.filter(d => d.affectedClueIds.length === 0)
+  if (filter.dateFrom) out = out.filter(d => d.discoveryTime >= filter.dateFrom!)
+  if (filter.dateTo) out = out.filter(d => d.discoveryTime <= filter.dateTo!)
+  if (filter.keyword) {
+    const q = filter.keyword.toLowerCase()
+    out = out.filter(d => {
+      const scenarioNames = d.affectedScenarioIds
+        .map(id => getScenarioById(id)?.name ?? id)
+        .join('')
+      const affectedIds = [...d.affectedResultIds, ...d.affectedClueIds].join('')
+      return (
+        d.id.toLowerCase().includes(q) ||
+        d.summary.toLowerCase().includes(q) ||
+        d.type.toLowerCase().includes(q) ||
+        (d.affectedTradeActivity ?? '').toLowerCase().includes(q) ||
+        (d.dataCategory ?? '').toLowerCase().includes(q) ||
+        scenarioNames.toLowerCase().includes(q) ||
+        affectedIds.toLowerCase().includes(q)
+      )
+    })
+  }
+  return out
+}
+
+/** P07 顶部统计：只反映数据与运行影响，不与市场风险或异常行为统计混合 */
+export function getDataIssueStats(filter?: DataIssueQuery) {
+  const current = getCurrentDataIssues(filter)
+
+  const affectedScenarioIds = new Set<string>()
+  const unmonitorableScenarios = new Set<string>()
+  const partialScenarios = new Set<string>()
+  for (const d of current) {
+    for (const sid of d.affectedScenarioIds) {
+      affectedScenarioIds.add(sid)
+      const s = getScenarioById(sid)
+      if (s?.runStatus === '暂不可监测') unmonitorableScenarios.add(sid)
+      if (s?.runStatus === '部分受影响') partialScenarios.add(sid)
+    }
+  }
+
+  // 待重算结果：受影响且尚未完成重算的结果（排除“尚未形成结果”的待形成数）
+  let pendingRecalc = 0
+  for (const d of current) {
+    if (d.resultImpacts) {
+      pendingRecalc += d.resultImpacts.filter(ri => !ri.hasRecalculated).length
+    } else if (d.recovery?.recalcDone) {
+      // 已重算
+    } else {
+      pendingRecalc += d.affectedResultIds.length
+    }
+  }
+
+  // 待重新核实线索：受影响且在办/待重新核实的线索
+  const pendingReverifyClues = new Set<string>()
+  for (const d of current) {
+    for (const cid of d.affectedClueIds) {
+      const c = getClueById(cid)
+      if (c && c.stage !== '已办结') pendingReverifyClues.add(cid)
+    }
+  }
+
+  const todayNew = current.filter(d => d.discoveryTime.startsWith('2026-08-02')).length
+
+  return {
+    currentTotal: current.length,
+    affectedScenarioCount: affectedScenarioIds.size,
+    partialScenarioCount: partialScenarios.size,
+    unmonitorableScenarioCount: unmonitorableScenarios.size,
+    pendingRecalcResultCount: pendingRecalc,
+    pendingReverifyClueCount: pendingReverifyClues.size,
+    todayNewCount: todayNew,
+  }
+}
+
+/** P07 默认排序：业务影响优先，不得按技术错误代码或报错数量排序 */
+export function sortDataIssuesByBusinessImpact(list: DataIssue[]): DataIssue[] {
+  const activeClueIds = new Set(clues.filter(c => c.stage !== '已办结').map(c => c.id))
+  const REF = '2026-08-02T18:10:00+08:00'
+  const score = (d: DataIssue): number => {
+    const affectsActiveClue = d.affectedClueIds.some(id => activeClueIds.has(id))
+    if (affectsActiveClue) return 0
+    if (d.impactLevel === '暂不可监测') return 1
+    if ((d.resultImpacts?.length ?? 0) > 0 || d.affectedResultIds.length > 0) return 2
+    if (d.impactLevel === '部分受影响') return 3
+    return 4
+  }
+  return [...list].sort((a, b) => {
+    const sa = score(a)
+    const sb = score(b)
+    if (sa !== sb) return sa - sb
+    const aPastDue = a.expectedResolutionTime && a.expectedResolutionTime <= REF ? 0 : 1
+    const bPastDue = b.expectedResolutionTime && b.expectedResolutionTime <= REF ? 0 : 1
+    if (aPastDue !== bPastDue) return aPastDue - bPastDue
+    return b.discoveryTime.localeCompare(a.discoveryTime)
+  })
+}
+
+export interface IssueScenarioView {
+  scenarioId: string
+  scenarioName: string
+  runStatus: string
+  affectedJudgement: string
+  stillAvailable: string
+}
+
+export function getIssueAffectedScenarios(issue: DataIssue): IssueScenarioView[] {
+  return issue.affectedScenarioIds.map(sid => {
+    const s = getScenarioById(sid)
+    const imp = issue.scenarioImpacts?.find(x => x.scenarioId === sid)
+    return {
+      scenarioId: sid,
+      scenarioName: s?.name ?? sid,
+      runStatus: s?.runStatus ?? '—',
+      affectedJudgement: imp?.affectedJudgement ?? '—',
+      stillAvailable: imp?.stillAvailable ?? '—',
+    }
+  })
+}
+
+export interface IssueResultView {
+  resultId: string
+  scenarioId: string
+  scenarioName: string
+  judgement?: string
+  impactType: string
+  originalJudgement?: string
+  currentImpact: string
+  hasRecalculated: boolean
+  recalculatedJudgement?: string
+  needsBusinessReview: boolean
+}
+
+export function getIssueAffectedResults(issue: DataIssue): IssueResultView[] {
+  return Array.from(new Set(issue.affectedResultIds)).map(rid => {
+    const r = getResultById(rid)
+    const imp = issue.resultImpacts?.find(x => x.resultId === rid)
+    return {
+      resultId: rid,
+      scenarioId: r?.scenarioId ?? '—',
+      scenarioName: r?.scenarioName ?? '—',
+      judgement: r?.judgement,
+      impactType: imp?.impactType ?? '关键数值变化，需要生成新版本',
+      originalJudgement: imp?.originalJudgement ?? r?.judgement,
+      currentImpact: imp?.currentImpact ?? '基于来源数据变化需重新计算',
+      hasRecalculated: imp?.hasRecalculated ?? false,
+      recalculatedJudgement: imp?.recalculatedJudgement,
+      needsBusinessReview: imp?.needsBusinessReview ?? false,
+    }
+  })
+}
+
+export interface IssueClueView {
+  clueId: string
+  stage: string
+  factSummary: string
+  affectedFacts: string
+  impactLevel: string
+  needsPause: boolean
+  needsReverify: boolean
+  processingStatus: string
+}
+
+export function getIssueAffectedClues(issue: DataIssue): IssueClueView[] {
+  return issue.affectedClueIds.map(cid => {
+    const c = getClueById(cid)
+    const imp = issue.clueImpacts?.find(x => x.clueId === cid)
+    return {
+      clueId: cid,
+      stage: c?.stage ?? '—',
+      factSummary: c?.factSummary ?? '—',
+      affectedFacts: imp?.affectedFacts ?? '来源数据更新，需重新核实相关事实',
+      impactLevel: imp?.impactLevel ?? '部分受影响',
+      needsPause: imp?.needsPause ?? false,
+      needsReverify: imp?.needsReverify ?? true,
+      processingStatus: imp?.processingStatus ?? '待重新核实',
+    }
+  })
+}
+
+/** P07 核心影响链：数据问题→影响的数据→指标→场景→结果→是否影响线索 */
+export interface ImpactChainNode {
+  label: string
+  type: 'issue' | 'data' | 'metric' | 'scenario' | 'result' | 'clue'
+  href?: string
+}
+
+export function getIssueImpactChain(issue: DataIssue): ImpactChainNode[] {
+  const nodes: ImpactChainNode[] = []
+  nodes.push({ label: issue.summary, type: 'issue' })
+  nodes.push({ label: issue.affectedTradeActivity ?? '受影响数据', type: 'data' })
+  for (const s of getIssueAffectedScenarios(issue)) {
+    nodes.push({ label: `${s.scenarioId}：${s.affectedJudgement}`, type: 'scenario', href: `/scenarios/${s.scenarioId}` })
+  }
+  for (const r of getIssueAffectedResults(issue)) {
+    nodes.push({ label: `${r.resultId}（${r.impactType}）`, type: 'result', href: `/monitoring-results/${r.resultId}` })
+  }
+  for (const c of getIssueAffectedClues(issue)) {
+    nodes.push({ label: `${c.clueId}：${c.processingStatus}`, type: 'clue', href: `/clues/${c.clueId}` })
+  }
+  return nodes
+}
+
+/** 问题完成检查：数据恢复 → 影响范围确认 → 结果重算 → 线索检查 → 业务复核 */
+export function getIssueCompletionChecklist(issue: DataIssue) {
+  const r = issue.recovery
+  const dataRestored = r?.dataRestored ?? false
+  const impactConfirmed = issue.affectedScenarioIds.length > 0
+  const recalcDone = r?.recalcDone ?? false
+  const cluesChecked = issue.affectedClueIds.length === 0 || (r?.businessReviewDone ?? false)
+  const businessReviewed = r?.businessReviewDone ?? false
+  return {
+    dataRestored,
+    impactConfirmed,
+    recalcDone,
+    cluesChecked,
+    businessReviewed,
+    complete: dataRestored && impactConfirmed && recalcDone && cluesChecked && businessReviewed,
+  }
+}
+
+// ============================================================
+// P08 规则与知识 — 深化选择器
+// 正式规则与待核准口径集合严格隔离；比较参考、案例不进入正式统计。
+// ============================================================
+
+export interface KnowledgeFilter {
+  riskDomain?: string
+  scenarioId?: string
+  status?: string
+  keyword?: string
+}
+
+function scenarioInRiskDomain(scenarioId: string, riskDomain?: string): boolean {
+  if (!riskDomain) return true
+  return getScenarioById(scenarioId)?.riskDomain === riskDomain
+}
+
+export function queryFormalRules(filter?: KnowledgeFilter): FormalRule[] {
+  let list = [...formalRules]
+  if (filter?.scenarioId) list = list.filter(r => r.scenarioId === filter.scenarioId)
+  if (filter?.riskDomain) list = list.filter(r => scenarioInRiskDomain(r.scenarioId, filter.riskDomain))
+  if (filter?.status) list = list.filter(r => r.status === filter.status)
+  if (filter?.keyword) {
+    const q = filter.keyword.toLowerCase()
+    list = list.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.id.toLowerCase().includes(q) ||
+      r.sourceBasis.toLowerCase().includes(q) ||
+      (getScenarioById(r.scenarioId)?.name ?? '').toLowerCase().includes(q),
+    )
+  }
+  return list
+}
+
+export function getFormalRuleById(id: string): FormalRule | undefined {
+  return formalRules.find(r => r.id === id)
+}
+
+export function queryCandidateRules(filter?: KnowledgeFilter): CandidateRule[] {
+  let list = [...candidateRules]
+  if (filter?.scenarioId) list = list.filter(r => r.scenarioId === filter.scenarioId)
+  if (filter?.riskDomain) list = list.filter(r => scenarioInRiskDomain(r.scenarioId, filter.riskDomain))
+  if (filter?.status) list = list.filter(r => r.stage === filter.status)
+  if (filter?.keyword) {
+    const q = filter.keyword.toLowerCase()
+    list = list.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.id.toLowerCase().includes(q) ||
+      r.purpose.toLowerCase().includes(q) ||
+      (getScenarioById(r.scenarioId)?.name ?? '').toLowerCase().includes(q),
+    )
+  }
+  return list
+}
+
+export function getCandidateRuleById(id: string): CandidateRule | undefined {
+  return candidateRules.find(r => r.id === id)
+}
+
+export function queryComparisonRefs(filter?: KnowledgeFilter): ComparisonReference[] {
+  let list = [...comparisonRefs]
+  if (filter?.scenarioId) list = list.filter(r => r.scenarioId === filter.scenarioId)
+  if (filter?.riskDomain) list = list.filter(r => scenarioInRiskDomain(r.scenarioId, filter.riskDomain))
+  if (filter?.status) list = list.filter(r => r.status === filter.status)
+  if (filter?.keyword) {
+    const q = filter.keyword.toLowerCase()
+    list = list.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.id.toLowerCase().includes(q) ||
+      r.description.toLowerCase().includes(q) ||
+      (getScenarioById(r.scenarioId)?.name ?? '').toLowerCase().includes(q),
+    )
+  }
+  return list
+}
+
+export function getComparisonRefById(id: string): ComparisonReference | undefined {
+  return comparisonRefs.find(r => r.id === id)
+}
+
+export function queryRegulatoryDocuments(filter?: KnowledgeFilter): RegulatoryDocument[] {
+  let list = [...regulatoryDocuments]
+  if (filter?.scenarioId) list = list.filter(d => d.scenarioIds.includes(filter.scenarioId!))
+  if (filter?.riskDomain) {
+    list = list.filter(d => d.scenarioIds.some(sid => scenarioInRiskDomain(sid, filter.riskDomain)))
+  }
+  if (filter?.status) list = list.filter(d => d.status === filter.status)
+  if (filter?.keyword) {
+    const q = filter.keyword.toLowerCase()
+    list = list.filter(d =>
+      d.name.toLowerCase().includes(q) ||
+      d.id.toLowerCase().includes(q) ||
+      (d.content ?? '').toLowerCase().includes(q) ||
+      (d.businessUnderstanding ?? '').toLowerCase().includes(q),
+    )
+  }
+  return list
+}
+
+export function getRegulatoryDocumentById(id: string): RegulatoryDocument | undefined {
+  return regulatoryDocuments.find(d => d.id === id)
+}
+
+export function getDocumentClauses(documentId: string) {
+  return getRegulatoryDocumentById(documentId)?.clauses ?? []
+}
+
+export function getClauseById(documentId: string, clauseId: string) {
+  return getRegulatoryDocumentById(documentId)?.clauses?.find(c => c.id === clauseId)
+}
+
+export function queryBusinessTerms(filter?: KnowledgeFilter): BusinessTerm[] {
+  let list = [...businessTerms]
+  if (filter?.scenarioId) list = list.filter(t => t.scenarioIds.includes(filter.scenarioId!))
+  if (filter?.riskDomain) {
+    list = list.filter(t => t.scenarioIds.some(sid => scenarioInRiskDomain(sid, filter.riskDomain)))
+  }
+  if (filter?.keyword) {
+    const q = filter.keyword.toLowerCase()
+    list = list.filter(t =>
+      t.name.toLowerCase().includes(q) ||
+      t.shortDefinition.toLowerCase().includes(q) ||
+      t.detailedExplanation.toLowerCase().includes(q) ||
+      (t.notToBeConfusedWith ?? '').toLowerCase().includes(q),
+    )
+  }
+  return list
+}
+
+export function getBusinessTermById(id: string): BusinessTerm | undefined {
+  return businessTerms.find(t => t.id === id)
+}
+
+export function queryCaseExperiences(filter?: KnowledgeFilter): CaseExperience[] {
+  let list = [...caseExperiences]
+  if (filter?.scenarioId) list = list.filter(c => c.scenarioId === filter.scenarioId)
+  if (filter?.riskDomain) list = list.filter(c => scenarioInRiskDomain(c.scenarioId, filter.riskDomain))
+  if (filter?.keyword) {
+    const q = filter.keyword.toLowerCase()
+    list = list.filter(c =>
+      c.name.toLowerCase().includes(q) ||
+      c.factSummary.toLowerCase().includes(q) ||
+      c.referenceValue.toLowerCase().includes(q) ||
+      (getScenarioById(c.scenarioId)?.name ?? '').toLowerCase().includes(q),
+    )
+  }
+  return list
+}
+
+export function getCaseExperienceById(id: string): CaseExperience | undefined {
+  return caseExperiences.find(c => c.id === id)
+}
+
+/** D02→P08：定位某结果形成时实际使用的规则版本（不自动打开最新版本） */
+export interface RuleVersionRef {
+  rule: FormalRule
+  version: string
+  effectiveDate: string
+  status: string
+  majorChange: string
+  fromHistory: boolean
+}
+
+export function resolveRuleForResult(result: MonitoringResult): RuleVersionRef | undefined {
+  if (!result.ruleVersion) return undefined
+  const match = result.ruleVersion.match(/^(RL-[A-Z0-9-]+)\s*v?([0-9.]+)/)
+  if (!match) return undefined
+  const rule = formalRules.find(r => r.id === match[1])
+  if (!rule) return undefined
+  const version = match[2]
+  const history = rule.versionHistory?.find(h => h.version === version)
+  return {
+    rule,
+    version,
+    effectiveDate: history?.effectiveDate ?? rule.effectiveDate,
+    status: history?.status ?? rule.status,
+    majorChange: history?.majorChange ?? '初始版本',
+    fromHistory: Boolean(history),
+  }
+}
+
+/** P08 顶部统计（不把制度/案例/术语做成大屏） */
+export function getKnowledgeStats() {
+  return {
+    formalRuleCount: formalRules.length,
+    candidateRuleCount: candidateRules.length,
+    associatedScenarioCount: new Set(formalRules.map(r => r.scenarioId)).size,
+    pendingUpdateRuleCount: formalRules.filter(r => r.status === '即将失效' || r.status === '即将生效').length,
+    versionChangedRuleCount: formalRules.filter(r => (r.versionHistory?.length ?? 0) > 1).length,
+  }
+}
+
+// ============================================================
+// P01 风险监测驾驶舱 — 深化选择器
+// 所有数字从 results/clues/scenarios/dataIssues 派生，试算不计入。
+// ============================================================
+
+export interface DashboardView {
+  dataUpdateInfo: {
+    businessDataTo: string
+    accessLogTo: string
+    lastScenarioCalc: string
+    timeRange: string
+  }
+  health: {
+    total: number
+    normal: number
+    affected: number
+    unmonitorable: number
+    hasImpact: boolean
+    note: string
+  }
+  core: {
+    newFormalResults: number
+    newFormalResultsChange: number
+    reachConditionCount: number
+    followUpCount: number
+    newClues: number
+    newCluesSystem: number
+    newCluesOther: number
+    newCluesWithLevel: number
+    activeClues: number
+    pendingVerify: number
+    verifying: number
+    otherStage: number
+    nearingDeadline: number
+    overdue: number
+    involvedEntities: number
+    entitiesWithActiveClues: number
+    entitiesWithMultiScenarios: number
+  }
+  factSummary: string
+  attentionItems: {
+    key: string
+    text: string
+    detail: string
+    link: string
+    linkText: string
+  }[]
+  trend: { date: string; label: string; results: number; clues: number }[]
+  distribution: { domain: string; resultCount: number; clueCount: number; entityCount: number }[]
+  clueStages: { label: string; count: number }[]
+  deadlineInfo: { normal: number; nearing: number; overdue: number }
+  levelInfo: { general: number; serious: number; applicableTotal: number }
+  priorityClues: {
+    id: string
+    entity: string
+    scenario: string
+    level: string
+    stage: string
+    deadline: string
+    deadlineStatus: string
+    reason: string
+  }[]
+  recentEntities: {
+    id: string
+    name: string
+    type: string
+    resultCount: number
+    scenarios: number
+    clueCount: number
+    summary: string
+  }[]
+  dataIssues: {
+    id: string
+    summary: string
+    impact: string
+    affectedScenarios: string
+    pendingRecalc: number
+    affectsClue: boolean
+    status: string
+  }[]
+}
+
+function dayLabel(dateStr: string): string {
+  const d = dateStr.slice(5, 10) // MM-DD
+  return `${Number(d.slice(0, 2))}/${Number(d.slice(3, 5))}`
+}
+
+export function getDashboardView(range: TimeRange = '近7天', riskDomain?: string): DashboardView {
+  const bounds = getTimeRangeBounds(range)
+  // 全局筛选：风险域（暂不可监测场景与数据问题不随筛选隐藏）
+  const inRiskDomain = (scenarioId: string): boolean => {
+    if (!riskDomain) return true
+    return getScenarioById(scenarioId)?.riskDomain === riskDomain
+  }
+  const prev = getTimeRangeBounds(range === '近7天' ? '近30天' : '近7天')
+  // 前一周期（同等长度）直接按范围前推：近7天 → 前7天
+  const prevDays = range === '近7天' ? 7 : 30
+  const prevEnd = new Date(bounds.from)
+  prevEnd.setDate(prevEnd.getDate() - 1)
+  const prevStart = new Date(prevEnd)
+  prevStart.setDate(prevStart.getDate() - (prevDays - 1))
+  const fmt = (d: Date) => d.toISOString().replace('T', 'T').slice(0, 10)
+  const prevBounds = {
+    from: `${fmt(prevStart)}T00:00:00+08:00`,
+    to: `${fmt(prevEnd)}T23:59:59+08:00`,
+  }
+  void prev
+
+  // ---- 数据更新时间 ----
+  const businessDataTo =
+    scenarios.map(s => s.dataUpdateTime).sort().reverse()[0] ?? '2026-08-02T18:00:00+08:00'
+  const lastScenarioCalc =
+    results
+      .filter(r => r.resultNature === '正式结果')
+      .map(r => r.formationTime)
+      .sort()
+      .reverse()[0] ?? '2026-08-02T18:10:00+08:00'
+
+  // ---- 正式结果（当前有效版本，试算不计入）----
+  const formalResults = (from: string, to: string) =>
+    results.filter(
+      r =>
+        r.resultNature === '正式结果' &&
+        r.formationTime >= from &&
+        r.formationTime <= to &&
+        inRiskDomain(r.scenarioId),
+    )
+  const curFormal = formalResults(bounds.from, bounds.to)
+  const superseded = new Set(curFormal.map(r => r.previousVersionId).filter(Boolean) as string[])
+  const curFormalCurrent = curFormal.filter(r => !superseded.has(r.id))
+  const prevFormal = formalResults(prevBounds.from, prevBounds.to)
+  const prevSuperseded = new Set(prevFormal.map(r => r.previousVersionId).filter(Boolean) as string[])
+  const prevFormalCurrent = prevFormal.filter(r => !prevSuperseded.has(r.id))
+
+  const newFormalResults = curFormalCurrent.length
+  const newFormalResultsChange = newFormalResults - prevFormalCurrent.length
+
+  // ---- 线索 ----
+  const curClues = clues.filter(
+    c => c.formationTime >= bounds.from && c.formationTime <= bounds.to && inRiskDomain(c.scenarioId),
+  )
+  const activeClues = clues.filter(c => c.stage !== '已办结' && inRiskDomain(c.scenarioId))
+
+  // ---- 涉及主体（近7天正式结果去重）----
+  const involvedEntityIds = new Set(
+    curFormalCurrent.map(r => r.entityId).filter((e): e is string => Boolean(e)),
+  )
+  const entitiesWithActiveClues = Array.from(involvedEntityIds).filter(id =>
+    activeClues.some(c => c.entityId === id),
+  ).length
+  const entitiesWithMultiScenarios = Array.from(involvedEntityIds).filter(id => {
+    const scenes = new Set(curFormalCurrent.filter(r => r.entityId === id).map(r => r.scenarioId))
+    return scenes.size >= 3
+  }).length
+
+  // ---- 场景运行 ----
+  const normalScenarios = scenarios.filter(s => s.runStatus === '正常')
+  const affectedScenarios = scenarios.filter(s => s.runStatus === '部分受影响')
+  const unmonitorableScenarios = scenarios.filter(s => s.runStatus === '暂不可监测')
+
+  // ---- 当前需要关注（按优先级取前5）----
+  const attentionItems: DashboardView['attentionItems'] = []
+  const activeOverdue = activeClues.filter(c => c.deadlineStatus === '已超期')
+  if (activeOverdue.length > 0) {
+    const first = activeOverdue[0]
+    attentionItems.push({
+      key: 'overdue',
+      text: `${activeOverdue.length}条异常行为线索已经超期`,
+      detail: `其中最新一条为${first.id}（${first.entityName}），当前处于${first.stage}阶段。`,
+      link: '/clues?tab=active&deadlineStatus=已超期',
+      linkText: '查看超期线索',
+    })
+  }
+  const activeNearing = activeClues.filter(c => c.deadlineStatus === '临期')
+  if (attentionItems.length < 5 && activeNearing.length > 0) {
+    attentionItems.push({
+      key: 'nearing',
+      text: `${activeNearing.length}条异常行为线索即将到期`,
+      detail: `其中最新一条为${activeNearing[0].id}，办理期限为${activeNearing[0].deadline}。`,
+      link: '/clues?tab=active&deadlineStatus=临期',
+      linkText: '查看临期线索',
+    })
+  }
+  const severeClues = activeClues.filter(c => c.monitoringLevel === '严重')
+  if (attentionItems.length < 5 && severeClues.length > 0) {
+    attentionItems.push({
+      key: 'severe',
+      text: `${severeClues.length}条线索为正式严重监测等级`,
+      detail: `其中${severeClues[0].id}（${severeClues[0].scenarioName}）处于${severeClues[0].stage}阶段。正式严重预警仅用于确定查看优先级，不是异常行为认定。`,
+      link: '/clues?tab=active&monitoringLevel=严重',
+      linkText: '查看严重预警线索',
+    })
+  }
+  const reverifyClues = activeClues.filter(c => c.dataUpdateNotice)
+  if (attentionItems.length < 5 && reverifyClues.length > 0) {
+    attentionItems.push({
+      key: 'reverify',
+      text: `${reverifyClues.length}条线索因来源数据更新待重新核实`,
+      detail: `其中${reverifyClues[0].id}（${reverifyClues[0].entityName}）需重新核对相关事实。数据更新不自动关闭线索或改变认定。`,
+      link: '/clues?tab=active',
+      linkText: '查看待核实线索',
+    })
+  }
+  const newUnverified = activeClues.filter(c => c.stage === '待核实' && c.formationTime >= bounds.from)
+  if (attentionItems.length < 5 && newUnverified.length > 0) {
+    attentionItems.push({
+      key: 'new-clue',
+      text: `${newUnverified.length}条新生成线索尚未开始核实`,
+      detail: `最新一条为${newUnverified[0].id}（${newUnverified[0].scenarioName}），处于待核实阶段。`,
+      link: '/clues?tab=active&clueStage=待核实',
+      linkText: '查看待核实线索',
+    })
+  }
+  const unmonitorable = scenarios.filter(s => s.runStatus === '暂不可监测')
+  if (attentionItems.length < 5 && unmonitorable.length > 0) {
+    const s = unmonitorable[0]
+    const issue = dataIssues.find(d => d.affectedScenarioIds.includes(s.id))
+    attentionItems.push({
+      key: 'unmonitorable',
+      text: `${s.id}场景暂不可监测`,
+      detail: `${issue?.summary ?? '关键数据缺失'}，相关结果可能尚未形成。`,
+      link: issue ? `/data-operations?issueId=${issue.id}` : '/data-operations',
+      linkText: '查看数据问题',
+    })
+  }
+  if (attentionItems.length < 3) {
+    attentionItems.push({
+      key: 'normal',
+      text: '当前监测运行正常',
+      detail: `${normalScenarios.length}个场景正常运行，近期未形成需要优先办理的事项。`,
+      link: '/scenarios',
+      linkText: '查看风险监测场景',
+    })
+  }
+
+  // ---- 趋势（按日）----
+  const days = new Set<string>()
+  for (const r of curFormalCurrent) days.add(r.formationTime.slice(0, 10))
+  for (const c of curClues) days.add(c.formationTime.slice(0, 10))
+  const dateList = Array.from(days).sort()
+  const trend = dateList.map(date => ({
+    date,
+    label: dayLabel(date),
+    results: curFormalCurrent.filter(r => r.formationTime.startsWith(date)).length,
+    clues: curClues.filter(c => c.formationTime.startsWith(date)).length,
+  }))
+
+  // ---- 风险域分布 ----
+  const distribution = RISK_DOMAINS
+    .filter(d => d !== '其他' && (!riskDomain || d === riskDomain))
+    .map(domain => {
+      const domainScenarios = scenarios.filter(s => s.riskDomain === domain)
+      const resultCount = curFormalCurrent.filter(r =>
+        domainScenarios.some(s => s.id === r.scenarioId),
+      ).length
+      const clueCount = activeClues.filter(c =>
+        domainScenarios.some(s => s.id === c.scenarioId),
+      ).length
+      const entityCount = new Set(
+        curFormalCurrent.filter(r => domainScenarios.some(s => s.id === r.scenarioId)).map(r => r.entityId),
+      ).size
+      return { domain, resultCount, clueCount, entityCount }
+    })
+    .filter(d => d.resultCount > 0 || d.clueCount > 0)
+
+  // ---- 办理阶段 ----
+  const stageOrder = ['待核实', '核实中', '待认定', '已认定待处置', '处置中']
+  const clueStages = stageOrder
+    .map(label => ({ label, count: activeClues.filter(c => c.stage === label).length }))
+    .filter(s => s.count > 0)
+
+  const deadlineInfo = {
+    normal: activeClues.filter(c => c.deadlineStatus === '正常').length,
+    nearing: activeClues.filter(c => c.deadlineStatus === '临期').length,
+    overdue: activeClues.filter(c => c.deadlineStatus === '已超期').length,
+  }
+  const leveled = activeClues.filter(c => c.monitoringLevel === '一般' || c.monitoringLevel === '严重')
+  const levelInfo = {
+    general: activeClues.filter(c => c.monitoringLevel === '一般').length,
+    serious: activeClues.filter(c => c.monitoringLevel === '严重').length,
+    applicableTotal: leveled.length,
+  }
+
+  // ---- 优先办理线索 ----
+  const priorityClues = sortCluesByUrgency(activeClues)
+    .slice(0, 5)
+    .map(c => ({
+      id: c.id,
+      entity: c.entityName,
+      scenario: c.scenarioName,
+      level: c.monitoringLevel,
+      stage: c.stage,
+      deadline: c.deadline,
+      deadlineStatus: c.deadlineStatus,
+      reason: resolveCluePriorityReason(c),
+    }))
+
+  // ---- 近期涉及主体 ----
+  const entityFilter: EntityListFilter = { timeRange: range }
+  const involvedEntities = getEntitiesByFilter(entityFilter)
+    .filter(e => involvedEntityIds.has(e.id))
+  const sortedEntities = sortEntitiesByPriority(involvedEntities)
+  const recentEntities = sortedEntities.slice(0, 5).map(e => {
+    const stats = getEntityDerivedStats(e.id, range)
+    const firstClue = clues
+      .filter(c => c.entityId === e.id && c.stage !== '已办结')
+      .sort((a, b) => b.formationTime.localeCompare(a.formationTime))[0]
+    const reachClueCount = curFormalCurrent.filter(
+      r => r.entityId === e.id && r.judgement === '达到线索生成条件',
+    ).length
+    const summary =
+      firstClue
+        ? `${range}形成${stats.recentResultCount}条正式风险监测结果，其中1条已生成异常行为线索，处于${firstClue.stage}阶段。`
+        : reachClueCount > 0
+          ? `${range}形成${stats.recentResultCount}条正式风险监测结果，其中${reachClueCount}条达到线索生成条件。`
+          : `${range}涉及${stats.involvedScenarioCount}个风险监测场景，形成${stats.recentResultCount}条正式结果。`
+    return {
+      id: e.id,
+      name: e.name,
+      type: e.type,
+      resultCount: stats.recentResultCount,
+      scenarios: stats.involvedScenarioCount,
+      clueCount: stats.activeClueCount,
+      summary,
+    }
+  })
+
+  // ---- 监测运行影响（最重要的数据问题）----
+  const currentIssues = sortDataIssuesByBusinessImpact(dataIssues.filter(d => d.status !== '已完成'))
+  const dataIssueList = currentIssues.slice(0, 3).map(d => {
+    const affectedScenarios = d.affectedScenarioIds
+      .map(id => getScenarioById(id)?.name ?? id)
+      .join('、')
+    const pendingRecalc =
+      d.resultImpacts?.filter(ri => !ri.hasRecalculated).length ??
+      (d.recovery?.recalcDone ? 0 : d.affectedResultIds.length)
+    return {
+      id: d.id,
+      summary: d.summary,
+      impact: d.impactDescription,
+      affectedScenarios,
+      pendingRecalc,
+      affectsClue: d.affectedClueIds.length > 0,
+      status: d.status,
+    }
+  })
+
+  // ---- 首页事实摘要（固定模板，只陈述事实）----
+  const topDomain = distribution.sort((a, b) => b.resultCount - a.resultCount)[0]?.domain
+  const dataIssueNote =
+    affectedScenarios.length + unmonitorableScenarios.length > 0
+      ? `${affectedScenarios.length}个场景部分受影响、${unmonitorableScenarios.length}个场景暂不可监测，相关统计可能不完整。`
+      : ''
+  const factSummary = `${range}系统形成${newFormalResults}条正式风险监测结果，其中${curFormalCurrent.filter(r => r.judgement === '达到线索生成条件').length}条达到线索生成条件。当前共有${activeClues.length}条在办异常行为线索，${deadlineInfo.overdue}条已经超期。结果主要集中${topDomain ? `在“${topDomain}”类场景` : '于多个风险域'}。${dataIssueNote}`
+
+  return {
+    dataUpdateInfo: {
+      businessDataTo: formatDisplayTime(businessDataTo),
+      accessLogTo: '2026-08-02 18:05',
+      lastScenarioCalc: formatDisplayTime(lastScenarioCalc),
+      timeRange: range,
+    },
+    health: {
+      total: scenarios.length,
+      normal: normalScenarios.length,
+      affected: affectedScenarios.length,
+      unmonitorable: unmonitorableScenarios.length,
+      hasImpact: affectedScenarios.length + unmonitorableScenarios.length > 0,
+      note:
+        affectedScenarios.length + unmonitorableScenarios.length > 0
+          ? `当前${normalScenarios.length}个场景正常运行，${affectedScenarios.length}个场景部分受影响${unmonitorableScenarios.length > 0 ? `，${unmonitorableScenarios.length}个场景暂不可监测` : ''}。部分结果可能不完整。`
+          : `${scenarios.length}个风险监测场景均正常运行，当前数据更新至18:00。`,
+    },
+    core: {
+      newFormalResults,
+      newFormalResultsChange,
+      reachConditionCount: curFormalCurrent.filter(r => r.judgement === '达到线索生成条件').length,
+      followUpCount: curFormalCurrent.filter(r => r.judgement === '关注结果').length,
+      newClues: curClues.length,
+      newCluesSystem: curClues.filter(c => c.source === '系统监测').length,
+      newCluesOther: curClues.filter(c => c.source !== '系统监测').length,
+      newCluesWithLevel: curClues.filter(c => c.monitoringLevel === '一般' || c.monitoringLevel === '严重').length,
+      activeClues: activeClues.length,
+      pendingVerify: activeClues.filter(c => c.stage === '待核实').length,
+      verifying: activeClues.filter(c => c.stage === '核实中').length,
+      otherStage: activeClues.filter(c => !['待核实', '核实中'].includes(c.stage)).length,
+      nearingDeadline: deadlineInfo.nearing,
+      overdue: deadlineInfo.overdue,
+      involvedEntities: involvedEntityIds.size,
+      entitiesWithActiveClues,
+      entitiesWithMultiScenarios,
+    },
+    factSummary,
+    attentionItems,
+    trend,
+    distribution,
+    clueStages,
+    deadlineInfo,
+    levelInfo,
+    priorityClues,
+    recentEntities,
+    dataIssues: dataIssueList,
+  }
+}
+
+function resolveCluePriorityReason(c: AbnormalBehaviorClue): string {
+  if (c.deadlineStatus === '已超期') return '已超期，需优先办理'
+  if (c.deadlineStatus === '临期') return '即将到期'
+  if (c.monitoringLevel === '严重') return '正式严重预警'
+  if (c.dataUpdateNotice) return '来源数据更新，待重新核实'
+  if (c.source !== '系统监测') return '监管转办/投诉举报来源'
+  return `涉及${c.associatedResultIds.length}条关联结果`
+}
+
+function formatDisplayTime(iso: string): string {
+  return iso.replace('T', ' ').replace('+08:00', '').slice(0, 16)
+}

@@ -47,6 +47,34 @@ export {
   getEntityRecordChains,
   getRecordChainByRecordId,
 } from './selectors'
+export {
+  getCurrentDataIssues,
+  getHistoricalDataIssues,
+  getDataIssueStats,
+  sortDataIssuesByBusinessImpact,
+  getIssueAffectedScenarios,
+  getIssueAffectedResults,
+  getIssueAffectedClues,
+  getIssueImpactChain,
+  getIssueCompletionChecklist,
+  queryFormalRules,
+  getFormalRuleById,
+  queryCandidateRules,
+  getCandidateRuleById,
+  queryComparisonRefs,
+  getComparisonRefById,
+  queryRegulatoryDocuments,
+  getRegulatoryDocumentById,
+  getDocumentClauses,
+  getClauseById,
+  queryBusinessTerms,
+  getBusinessTermById,
+  queryCaseExperiences,
+  getCaseExperienceById,
+  resolveRuleForResult,
+  getKnowledgeStats,
+  getDashboardView,
+} from './selectors-deepened'
 
 export type {
   ResultFilter,
@@ -56,3 +84,9 @@ export type {
   DataRecordFilter,
   DataIssueFilter,
 } from './selectors'
+export type {
+  DataIssueQuery,
+  KnowledgeFilter,
+  DashboardView,
+  RuleVersionRef,
+} from './selectors-deepened'
