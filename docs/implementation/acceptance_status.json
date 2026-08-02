@@ -1,6 +1,6 @@
 {
   "updatedAt": "2026-08-03",
-  "scope": "主体与证据链深化验收：P05→D04→P06 主体聚合、跨场景查看、原始记录追溯与证据双向关联",
+  "scope": "低保真功能收口与全文档验收：P07 数据运行监测深化、P08 规则与知识深化、P01 驾驶舱收口、跨页一致性、需求追踪验收矩阵",
   "statusVocabulary": {
     "已完成": "实现并通过自动化与人工路径核验",
     "部分完成": "主路径可用，仍有次要交互或边界未完整覆盖",
@@ -12,7 +12,7 @@
       "id": "base-build",
       "name": "工程检查：typecheck/lint/test/build",
       "status": "已完成",
-      "detail": "typecheck 0 errors；lint 0 errors 0 warnings；test 120/120 passed（新增 entity-chain 37 项）；build 12 routes compiled"
+      "detail": "typecheck 0 errors；lint 0 errors 0 warnings；test 159/159 passed（新增 round-final 39 项）；build 12 routes compiled"
     },
     {
       "id": "base-fixture",
@@ -117,16 +117,52 @@
       "detail": "导出为低保真演示（不执行生产数据导出）；纳入关注/更新核实/登记认定/制定处置/分派负责人均标注仅原型演示；刷新恢复初始Mock，不修改原始fixture"
     },
     {
-      "id": "future-P07P08",
-      "name": "P07→P08 数据与知识辅助链深化",
-      "status": "尚未实施",
-      "detail": "本轮仅为 P07 补充 entityId 来源上下文横幅与数据状态提示；P07 主列表与 P08 保持第一阶段实现，留待下一阶段"
+      "id": "P07",
+      "name": "P07 数据运行监测深化",
+      "status": "已完成",
+      "detail": "8条DataIssue全部接入选择器；当前/历史页签（tab=current/history）；顶部6项统计实时计算；八类筛选+业务影响排序；问题详情含影响链/影响与不影响/受影响场景/结果/线索/处理过程/恢复重算/业务复核/技术信息折叠区；演示操作状态机标注原型演示且不改fixture"
     },
     {
-      "id": "future-P01",
-      "name": "P01 最终驾驶舱收口",
-      "status": "尚未实施",
-      "detail": "驾驶舱统计已与 P05 同口径（getEntities 派生统计），但图表仍为占位，下一阶段实现图表与选择器完整联动"
+      "id": "P08",
+      "name": "P08 规则与知识深化",
+      "status": "已完成",
+      "detail": "六页签（tab slug）；正式规则详情含版本记录/条款定位/排除与合理情形区分；待核准口径独立集合；比较参考受数据问题影响不改变正式规则并可跳P07；制度原文/业务理解/系统承接三栏+条款高亮；业务口径11个核心对象；案例覆盖认定/不认定/暂无法认定三类"
+    },
+    {
+      "id": "P01",
+      "name": "P01 风险监测驾驶舱收口",
+      "status": "已完成",
+      "detail": "getDashboardView派生统计（正式结果试算不计入、被替代版本不计入）；第一屏运行可信度+更新时间→五核心数字→当前需要关注；Recharts趋势/分布/办理阶段三图均带标题单位图例文字摘要与下钻；监测运行影响进入P07具体问题；数据受影响标注统计可能不完整"
+    },
+    {
+      "id": "rule-version",
+      "name": "D02→P08 规则版本追溯",
+      "status": "已完成",
+      "detail": "D02 链接携带 ruleId+ruleVersion；P08 定位形成时使用的规则版本并高亮“本次使用”；历史规则变化不自动重算历史结果"
+    },
+    {
+      "id": "scenario-consistency",
+      "name": "跨页状态一致性修复",
+      "status": "已完成",
+      "detail": "R3-S08 场景规则状态修正为已生效（与其正式规则/正式结果/线索一致）；DQ-0004 数据修正引用修正为 R3-S03/R3-S08 6条结果+1条在办线索，影响链与P01一致"
+    },
+    {
+      "id": "round-final-tests",
+      "name": "第四阶段自动化测试",
+      "status": "已完成",
+      "detail": "新增 round-final.test.ts 39 项，覆盖 P07选择器统计/问题完成条件/数据更新不改变认定/版本保留/正式候选隔离/规则版本追溯/比较参考不改变正式规则/制度分离/P01只统计正式结果/跨页统计一致/下钻路由/禁止概念扫描"
+    },
+    {
+      "id": "docs-matrix",
+      "name": "全文档需求追踪验收",
+      "status": "已完成",
+      "detail": "新增 requirements_traceability_matrix.md（121项）、final_low_fidelity_acceptance.md、manual_browser_acceptance_checklist.md；必须项104项全部已实现，禁止事项检查通过"
+    },
+    {
+      "id": "browser-acceptance",
+      "name": "真实浏览器点击验收",
+      "status": "待人工执行",
+      "detail": "SSR/路由冒烟全部200且渲染内容断言通过；真实点击验收待人工按 manual_browser_acceptance_checklist.md（32步，15分钟）执行"
     }
   ]
 }
