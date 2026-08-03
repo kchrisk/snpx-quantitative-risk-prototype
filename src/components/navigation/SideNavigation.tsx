@@ -5,70 +5,38 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
+  ClipboardList,
+  Building2,
   Eye,
   FileSearch,
   FileText,
   AlertTriangle,
-  Building2,
+  ShieldAlert,
   Database,
   Activity,
   BookOpen,
+  Scale,
+  Archive,
   ChevronDown,
+  type LucideIcon,
 } from "lucide-react"
+import { NAV_GROUPS, isNavChildActive, findActiveNavGroup } from "@/config/navigation"
 import { cn } from "@/lib/utils"
 
-interface NavItemConfig {
-  label: string
-  href?: string
-  icon: React.ElementType
-  children?: { label: string; href: string }[]
-}
-
-const navigationItems: NavItemConfig[] = [
-  {
-    label: "总体情况",
-    icon: LayoutDashboard,
-    children: [{ label: "风险监测驾驶舱", href: "/dashboard" }],
-  },
-  {
-    label: "监测分析",
-    icon: Eye,
-    children: [
-      { label: "风险监测场景", href: "/scenarios" },
-      { label: "风险监测结果", href: "/monitoring-results" },
-    ],
-  },
-  {
-    label: "线索办理",
-    icon: AlertTriangle,
-    children: [{ label: "异常行为线索", href: "/clues" }],
-  },
-  {
-    label: "综合查询",
-    icon: Database,
-    children: [
-      { label: "市场主体画像", href: "/market-entities" },
-      { label: "监测数据", href: "/monitoring-data" },
-      { label: "数据运行监测", href: "/data-operations" },
-      { label: "规则与知识", href: "/rules-knowledge" },
-    ],
-  },
-]
-
-const childIconMap: Record<string, React.ElementType> = {
-  "风险监测驾驶舱": LayoutDashboard,
-  "风险监测场景": FileSearch,
-  "风险监测结果": FileText,
-  "异常行为线索": AlertTriangle,
-  "市场主体画像": Building2,
-  "监测数据": Database,
-  "数据运行监测": Activity,
-  "规则与知识": BookOpen,
-}
-
-function isChildActive(href: string, pathname: string): boolean {
-  if (href === "/dashboard" && pathname === "/") return false
-  return pathname.startsWith(href)
+const NAV_ICON_MAP: Record<string, LucideIcon> = {
+  LayoutDashboard,
+  ClipboardList,
+  Building2,
+  Eye,
+  FileSearch,
+  FileText,
+  AlertTriangle,
+  ShieldAlert,
+  Database,
+  Activity,
+  BookOpen,
+  Scale,
+  Archive,
 }
 
 interface SideNavigationProps {
@@ -79,11 +47,9 @@ export function SideNavigation({ onItemClick }: SideNavigationProps) {
   const pathname = usePathname()
   const [expandedGroups, setExpandedGroups] = React.useState<Set<string>>(
     new Set(
-      navigationItems
-        .filter((item) =>
-          item.children?.some((child) => isChildActive(child.href, pathname))
-        )
-        .map((item) => item.label)
+      NAV_GROUPS.filter((group) =>
+        group.children.some((child) => isNavChildActive(child.href, pathname))
+      ).map((group) => group.label)
     )
   )
 
@@ -110,19 +76,17 @@ export function SideNavigation({ onItemClick }: SideNavigationProps) {
 
       {/* Navigation items */}
       <div className="flex-1 space-y-1 p-2">
-        {navigationItems.map((item) => {
-          const hasChildren = item.children && item.children.length > 0
-          const isExpanded = expandedGroups.has(item.label)
-          const groupHasActive = item.children?.some((child) =>
-            isChildActive(child.href, pathname)
-          )
-          const Icon = item.icon
+        {NAV_GROUPS.map((group) => {
+          const hasChildren = group.children.length > 0
+          const isExpanded = expandedGroups.has(group.label)
+          const groupHasActive = findActiveNavGroup(pathname)?.label === group.label
+          const GroupIcon = NAV_ICON_MAP[group.icon] ?? LayoutDashboard
 
           return (
-            <div key={item.label}>
+            <div key={group.label}>
               {/* Group header */}
               <button
-                onClick={() => hasChildren && toggleGroup(item.label)}
+                onClick={() => hasChildren && toggleGroup(group.label)}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
                   groupHasActive
@@ -130,9 +94,9 @@ export function SideNavigation({ onItemClick }: SideNavigationProps) {
                     : "text-slate-300 hover:bg-slate-800 hover:text-white"
                 )}
               >
-                <Icon className="h-4 w-4 flex-shrink-0" />
+                <GroupIcon className="h-4 w-4 flex-shrink-0" />
                 <span className="flex-1 text-left font-medium">
-                  {item.label}
+                  {group.label}
                 </span>
                 {hasChildren && (
                   <ChevronDown
@@ -147,9 +111,9 @@ export function SideNavigation({ onItemClick }: SideNavigationProps) {
               {/* Children */}
               {hasChildren && isExpanded && (
                 <div className="ml-3 mt-1 space-y-1 border-l border-slate-700 pl-3">
-                  {item.children!.map((child) => {
-                    const active = isChildActive(child.href, pathname)
-                    const ChildIcon = childIconMap[child.label] || FileText
+                  {group.children.map((child) => {
+                    const active = isNavChildActive(child.href, pathname)
+                    const ChildIcon = NAV_ICON_MAP[child.icon] ?? FileText
                     return (
                       <Link
                         key={child.href}

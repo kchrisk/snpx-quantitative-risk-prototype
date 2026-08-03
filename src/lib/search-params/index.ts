@@ -62,7 +62,7 @@ export interface ListParams {
   owner?: string
   keyword?: string
   sort?: string
-  /** 页签：P04 active/closed；D04 overview/…/records；P07 current/history；P08 六个知识页签 slug */
+  /** 页签：P04 active/closed；D04 overview/…/records；P07 current/history；P08 六个知识页签 slug；预警处置 warnings/disposals/completed；监管资料 scenario-archives */
   tab?:
     | 'active'
     | 'closed'
@@ -80,6 +80,10 @@ export interface ListParams {
     | 'regulations'
     | 'business-terms'
     | 'case-experiences'
+    | 'warnings'
+    | 'disposals'
+    | 'completed'
+    | 'scenario-archives'
   /** 来源上下文标识，如 from=scenario / from=result */
   from?: string
   /** P05 主体类型筛选 */
@@ -148,10 +152,12 @@ export interface ListParams {
   caseId?: string
   /** P08 比较参考详情定位 */
   refId?: string
-  /** P08 正式规则详情：D02 带入的规则版本（定位历史版本） */
+  /** P08 规则版本定位 */
   ruleVersion?: string
   /** P08 制度条款定位 */
   clauseId?: string
+  /** 线索详情定位区域（从预警处置等新入口进入时滚动定位） */
+  section?: string
 }
 
 const LIST_PARAM_KEYS: (keyof ListParams)[] = [
@@ -212,6 +218,7 @@ const LIST_PARAM_KEYS: (keyof ListParams)[] = [
   'refId',
   'ruleVersion',
   'clauseId',
+  'section',
 ]
 
 type WhitelistMap = Partial<Record<keyof ListParams, readonly string[]>>
@@ -242,6 +249,10 @@ const WHITELISTS: WhitelistMap = {
     'current',
     'history',
     ...KNOWLEDGE_TAB_VALUES,
+    'warnings',
+    'disposals',
+    'completed',
+    'scenario-archives',
   ],
   entityType: ENTITY_TYPES,
   participationStatus: PARTICIPATION_STATUSES,
@@ -289,6 +300,7 @@ const FREE_KEYS: (keyof ListParams)[] = [
   'refId',
   'ruleVersion',
   'clauseId',
+  'section',
 ]
 
 const MAX_LENGTH = 64

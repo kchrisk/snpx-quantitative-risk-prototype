@@ -5,54 +5,42 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard,
+  ClipboardList,
+  Building2,
   Eye,
   FileSearch,
+  FileText,
   AlertTriangle,
-  Building2,
+  ShieldAlert,
   Database,
   Activity,
   BookOpen,
+  Scale,
+  Archive,
   ChevronDown,
   ChevronRight,
   Bell,
   User,
+  type LucideIcon,
 } from 'lucide-react'
+import { NAV_GROUPS, isNavChildActive, findActiveNavGroup } from '@/config/navigation'
 import { cn } from '@/lib/utils'
 
-const NAV_GROUPS = [
-  {
-    label: '总体情况',
-    icon: LayoutDashboard,
-    items: [
-      { label: '风险监测驾驶舱', href: '/dashboard', icon: LayoutDashboard },
-    ],
-  },
-  {
-    label: '监测分析',
-    icon: Eye,
-    items: [
-      { label: '风险监测场景', href: '/scenarios', icon: Eye },
-      { label: '风险监测结果', href: '/monitoring-results', icon: FileSearch },
-    ],
-  },
-  {
-    label: '线索办理',
-    icon: AlertTriangle,
-    items: [
-      { label: '异常行为线索', href: '/clues', icon: AlertTriangle },
-    ],
-  },
-  {
-    label: '综合查询',
-    icon: Database,
-    items: [
-      { label: '市场主体画像', href: '/market-entities', icon: Building2 },
-      { label: '监测数据', href: '/monitoring-data', icon: Database },
-      { label: '数据运行监测', href: '/data-operations', icon: Activity },
-      { label: '规则与知识', href: '/rules-knowledge', icon: BookOpen },
-    ],
-  },
-]
+const NAV_ICON_MAP: Record<string, LucideIcon> = {
+  LayoutDashboard,
+  ClipboardList,
+  Building2,
+  Eye,
+  FileSearch,
+  FileText,
+  AlertTriangle,
+  ShieldAlert,
+  Database,
+  Activity,
+  BookOpen,
+  Scale,
+  Archive,
+}
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -65,11 +53,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       else next.add(label)
       return next
     })
-  }
-
-  const isActive = (href: string) => {
-    if (href === '/dashboard') return pathname === '/dashboard'
-    return pathname.startsWith(href)
   }
 
   return (
@@ -97,7 +80,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
               <div key={group.label} className="mb-3">
                 <button
                   onClick={() => toggleGroup(group.label)}
-                  className="w-full flex items-center gap-2 px-4 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200"
+                  className={cn(
+                    'w-full flex items-center gap-2 px-4 py-1.5 text-xs font-medium',
+                    findActiveNavGroup(pathname)?.label === group.label
+                      ? 'text-white'
+                      : 'text-slate-400 hover:text-slate-200',
+                  )}
                 >
                   {collapsedGroups.has(group.label) ? (
                     <ChevronRight className="h-3 w-3" />
@@ -108,9 +96,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                 </button>
                 {!collapsedGroups.has(group.label) && (
                   <div className="mt-0.5">
-                    {group.items.map((item) => {
-                      const active = isActive(item.href)
-                      const Icon = item.icon
+                    {group.children.map((item) => {
+                      const active = isNavChildActive(item.href, pathname)
+                      const Icon = NAV_ICON_MAP[item.icon] ?? LayoutDashboard
                       return (
                         <Link
                           key={item.href}
