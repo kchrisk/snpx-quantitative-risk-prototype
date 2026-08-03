@@ -1,60 +1,77 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useParams, useSearchParams } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ExternalLink, ShieldCheck, FileText } from 'lucide-react'
+import { ArrowRight, ShieldCheck, FileText, AlertTriangle } from 'lucide-react'
 import { ContextBackLink } from '@/components/common/ContextBackLink'
-import { parseListParams } from '@/lib/search-params'
-import { getResultById, getScenarioById, getComparisonRefs } from '@/mocks/selectors'
-import { getResultRuleChecks, getResultEvidence } from '@/lib/result-explanation'
+import { DetailStatusSummary, type DetailStatusItem } from '@/components/common/detail/DetailStatusSummary'
+import { KeyFactGrid } from '@/components/common/detail/KeyFactGrid'
+import { PrimaryNextAction } from '@/components/common/detail/PrimaryNextAction'
+import { DetailTabs, type DetailTabItem } from '@/components/common/detail/DetailTabs'
+import { parseListParams, updateParam } from '@/lib/search-params'
+import { getResultDetailView } from '@/mocks'
 import { ResultBehavior } from '@/components/results/ResultBehavior'
 
-const judgementColors: Record<string, string> = {
-  达到线索生成条件: 'bg-orange-100 text-orange-800',
-  关注结果: 'bg-yellow-100 text-yellow-800',
-  留存结果: 'bg-gray-100 text-gray-600',
-  试算命中: 'bg-purple-100 text-purple-800',
-}
-const destinationColors: Record<string, string> = {
-  已生成异常行为线索: 'bg-blue-100 text-blue-800',
-  持续关注中: 'bg-yellow-100 text-yellow-800',
-  待查看: 'bg-gray-100 text-gray-600',
-  已查看并留存: 'bg-gray-50 text-gray-500',
-  试算无正式去向: 'bg-purple-50 text-purple-600',
-  数据修正后已更新: 'bg-cyan-100 text-cyan-800',
-}
+const WORKSPACES: DetailTabItem[] = [
+  { key: 'explain', label: '结果说明' },
+  { key: 'metrics', label: '指标与判断' },
+  { key: 'evidence', label: '证据与明细' },
+  { key: 'rules', label: '规则与来源' },
+  { key: 'clue', label: '关联线索' },
+  { key: 'versions', label: '数据更新' },
+]
 
-/** 从 ruleVersion 字符串（如 'RL-R2S10-001 v1.2.0'）提取规则ID与版本，供 P08 定位 */
-function parseRuleVersionRef(ruleVersion?: string): { ruleId?: string; version?: string } {
-  if (!ruleVersion) return {}
-  const m = ruleVersion.match(/^(RL-[A-Z0-9-]+)\s*v?([0-9.]+)/)
-  return m ? { ruleId: m[1], version: m[2] } : {}
+type WorkspaceKey = (typeof WORKSPACES)[number]['key']
+
+const judgementTone: Record<string, DetailStatusItem['tone']> = {
+  达到线索生成条件: 'orange',
+  关注结果: 'yellow',
+  留存结果: 'gray',
+  试算命中: 'purple',
+  试算未命中: 'purple',
+  暂无法形成可靠判断: 'red',
+}
+const destinationTone: Record<string, DetailStatusItem['tone']> = {
+  已生成异常行为线索: 'blue',
+  持续关注中: 'yellow',
+  待查看: 'gray',
+  已查看并留存: 'gray',
+  试算无正式去向: 'purple',
+  数据修正后已更新: 'blue',
 }
 
 export function ResultDetailView() {
   const { resultId } = useParams<{ resultId: string }>()
   const searchParams = useSearchParams()
+  const router = useRouter()
   const listParams = useMemo(() => parseListParams(searchParams), [searchParams])
-  const [followUpOpen, setFollowUpOpen] = useState(false)
+
+  const view = getResultDetailView(resultId)
+  const [workspace, setWorkspace] = useState<WorkspaceKey>(
+    WORKSPACES.some(w => w.key === listParams.ws) ? (listParams.ws as WorkspaceKey) : 'explain',
+  )
   const [followUpDone, setFollowUpDone] = useState(false)
 
-  const result = getResultById(resultId)
-  const scenario = result ? getScenarioById(result.scenarioId) : undefined
-  const ruleChecks = useMemo(() => (result ? getResultRuleChecks(result) : []), [result])
-  const evidence = useMemo(() => (result ? getResultEvidence(result) : []), [result])
-  const comparisonRefs = useMemo(() => (result ? getComparisonRefs(result.scenarioId) : []), [result])
-  const isTrial = result?.resultNature === '试算结果'
+  // 返回上下文：从不同来源进入时返回对应页面并保留来源筛选
+  const backHref =
+    listParams.from === 'dashboard' ? '/dashboard'
+    : listParams.from === 'scenarios' ? '/scenarios'
+    : listParams.from === 'market-entities' ? '/market-entities'
+    : listParams.from === 'data-operations' ? '/data-operations'
+    : '/monitoring-results'
+  const backSource =
+    listParams.from === 'dashboard' ? '风险监测驾驶舱'
+    : listParams.from === 'scenarios' ? '风险场景目录'
+    : listParams.from === 'market-entities' ? '重点主体监测'
+    : listParams.from === 'data-operations' ? '数据运行监测'
+    : '风险监测结果'
 
-  // 返回上下文：从不同来源进入时返回对应页面并保留筛选
-  const backHref = listParams.from === 'dashboard' ? '/dashboard' : listParams.from === 'scenarios' ? '/scenarios' : '/monitoring-results'
-  const backSource = listParams.from === 'dashboard' ? '风险监测驾驶舱' : listParams.from === 'scenarios' ? '风险场景目录' : '风险监测结果'
-
-  if (!result || !scenario) {
+  if (!view) {
     return (
-      <div className="p-6">
+      <div className="space-y-5">
         <ContextBackLink href={backHref} source={backSource} backParams={listParams} />
         <div className="mt-6 bg-white rounded-lg border p-8 text-center text-sm text-gray-500">
           未找到该风险监测结果（{resultId}）。
@@ -63,250 +80,228 @@ export function ResultDetailView() {
     )
   }
 
-  // 状态横幅
-  const banner = isTrial
-    ? {
-        text: '本结果依据待核准规则或参数形成，仅用于业务评审，不生成正式异常行为线索。',
-        tone: 'bg-purple-50 border-purple-200 text-purple-800',
-      }
-    : result.judgement === '达到线索生成条件'
-      ? {
-          text: '已达到线索生成条件，异常行为线索已生成。',
-          tone: 'bg-orange-50 border-orange-200 text-orange-800',
-        }
-      : result.judgement === '关注结果'
-        ? {
-            text: '当前未达到线索生成条件，但相关行为较历史或同场情况突出。',
-            tone: 'bg-yellow-50 border-yellow-200 text-yellow-800',
-          }
-        : result.judgement === '留存结果'
-          ? {
-              text: '当前结果无需进入正式办理，保留作为后续监测和查询依据。',
-              tone: 'bg-gray-50 border-gray-200 text-gray-600',
-            }
-          : result.destination === '数据修正后已更新'
-            ? {
-                text: '本结果已根据补充或修正后的数据重新计算，当前展示最新有效版本。',
-                tone: 'bg-cyan-50 border-cyan-200 text-cyan-800',
-              }
-            : { text: '', tone: '' }
+  const r = view.result
+  const switchWorkspace = (key: string) => {
+    setWorkspace(key as WorkspaceKey)
+    router.replace(`/monitoring-results/${resultId}${updateParam(searchParams, 'ws', key)}`, { scroll: false })
+  }
 
-  const showPartialDataBanner =
-    !isTrial && result.dataStatus === '部分数据受影响'
-      ? '部分辅助数据不完整，不影响当前核心事实和规则判断。'
-      : null
+  const statusItems: DetailStatusItem[] = [
+    { label: '结果性质', value: view.isTrial ? '试算结果' : '正式结果', tone: view.isTrial ? 'purple' : 'blue' },
+    { label: '判断结果', value: view.judgement, tone: judgementTone[view.judgement] ?? 'gray' },
+    { label: '当前去向', value: view.destination, tone: destinationTone[view.destination] ?? 'gray' },
+    { label: '形成时间', value: r.formationTime.slice(0, 16).replace('T', ' ') },
+    { label: '数据状态', value: r.dataStatus, tone: r.dataStatus === '数据完整' ? 'green' : r.dataStatus === '部分数据受影响' ? 'yellow' : 'red' },
+    { label: '规则版本', value: view.isTrial ? r.trialMeta?.trialVersion ?? '—' : r.ruleVersion },
+  ]
+
+  const primaryTone = view.isTrial ? 'purple' : view.primaryAction.trigger === 'verification' ? (r.judgement === '关注结果' ? 'yellow' : 'gray') : 'orange'
+
+  const backLabel =
+    listParams.from === 'dashboard' ? '返回风险监测驾驶舱'
+    : listParams.from === 'scenarios' ? '返回风险场景目录'
+    : listParams.from === 'market-entities' ? '返回重点主体监测'
+    : listParams.from === 'data-operations' ? '返回数据运行监测'
+    : view.isTrial ? '返回试算结果列表' : '返回正式结果列表'
 
   return (
     <div className="space-y-5">
-      <ContextBackLink
-        href={backHref}
-        source={backSource}
-        backParams={listParams}
-        label={listParams.from === 'dashboard' ? '返回风险监测驾驶舱' : listParams.from === 'scenarios' ? '返回风险场景目录' : isTrial ? '返回试算结果列表' : '返回正式结果列表'}
-      />
-
-      {/* 第一屏：结果概览 */}
-      <div className="bg-white rounded-lg border p-5">
-        <h1 className="text-lg font-bold text-gray-900">{result.factSummary}</h1>
-        <p className="text-xs text-gray-500 mt-1">
-          {result.id}｜
-          <Link href={`/scenarios/${result.scenarioId}`} className="text-blue-600 hover:underline">
-            {result.scenarioName}
-          </Link>
-          ｜形成时间 {result.formationTime.slice(0, 16).replace('T', ' ')}
-        </p>
-        <div className="flex items-center gap-3 mt-3 text-sm flex-wrap">
-          <span>
-            判断结果：
-            <Badge className={`text-[10px] ${judgementColors[result.judgement]}`}>{result.judgement}</Badge>
-          </span>
-          <span>
-            数据状态：
-            <Badge className={`text-[10px] ${result.dataStatus === '数据完整' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-              {result.dataStatus}
-            </Badge>
-          </span>
-          <span>
-            当前去向：
-            <Badge className={`text-[10px] ${destinationColors[result.destination] ?? 'text-gray-400'}`}>{result.destination}</Badge>
-          </span>
-          <span className="text-xs text-gray-400">当前结果版本 v{result.version}</span>
-        </div>
-        <div className="flex items-center gap-2 mt-4">
-          <span className="text-xs text-gray-500">监测对象：</span>
-          <Link
-            href={result.entityId ? `/market-entities/${result.entityId}?tab=monitoring&highlightId=${result.id}` : '#'}
-            className="text-sm font-medium text-blue-700 hover:underline"
-          >
-            {result.monitorObject}
-          </Link>
-          <span className="text-xs text-gray-400">（{result.monitorObjectType}）</span>
-        </div>
-
-        {/* 主要操作：按状态只突出一个 */}
-        {banner.text && (
-          <div className={`mt-3 border rounded px-3 py-2 text-sm ${banner.tone}`}>{banner.text}</div>
-        )}
-        {showPartialDataBanner && (
-          <div className="mt-2 bg-yellow-50 border border-yellow-200 rounded px-3 py-2 text-sm text-yellow-800">
-            {showPartialDataBanner}
-          </div>
-        )}
-        <div className="mt-4">
-          {isTrial ? (
-            <div className="flex items-center gap-3">
-              <Link
-                href={`/rules-knowledge?scenarioId=${result.scenarioId}&tab=candidate-rules`}
-                className="inline-flex items-center gap-1 bg-purple-600 text-white px-4 py-2 rounded text-sm hover:bg-purple-700"
-              >
-                查看试算规则 <ExternalLink className="h-3 w-3" />
-              </Link>
-              <span className="text-xs text-purple-700">试算结果不提供正式业务办理操作。</span>
-            </div>
-          ) : result.associatedClueId ? (
-            <div className="flex items-center gap-3">
-              <Link
-                href={`/clues/${result.associatedClueId}`}
-                className="inline-flex items-center gap-1 bg-orange-600 text-white px-4 py-2 rounded text-sm hover:bg-orange-700"
-              >
-                查看异常行为线索 <ExternalLink className="h-3 w-3" />
-              </Link>
-              <span className="text-xs text-gray-400">本结果已生成线索，不再提供“生成线索”操作。</span>
-            </div>
-          ) : result.judgement === '关注结果' ? (
-            <button
-              onClick={() => setFollowUpOpen(true)}
-              disabled={followUpDone}
-              className="bg-yellow-600 text-white px-4 py-2 rounded text-sm hover:bg-yellow-700 disabled:opacity-50"
-            >
-              {followUpDone ? '已纳入持续关注' : '纳入持续关注'}
-            </button>
-          ) : result.judgement === '留存结果' ? (
-            <button
-              onClick={() => setFollowUpDone(true)}
-              disabled={followUpDone}
-              className="bg-gray-600 text-white px-4 py-2 rounded text-sm hover:bg-gray-700 disabled:opacity-50"
-            >
-              {followUpDone ? '已确认查看并留存' : '确认查看并留存'}
-            </button>
-          ) : null}
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <ContextBackLink href={backHref} source={backSource} backParams={listParams} label={backLabel} />
+        <span className="text-xs text-gray-400">
+          来源：{backSource}
+          {listParams.resultType ? `／${listParams.resultType === 'trial' ? '试算结果' : '正式结果'}` : ''}
+          {listParams.view ? `／${viewLabel(listParams.view)}` : ''}
+        </span>
       </div>
 
-      {/* 结果形成说明 */}
+      {/* 第一屏：结果身份 + 当前判断 + 当前结论 + 唯一主要操作 */}
+      <div className="bg-white rounded-lg border p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-gray-900">{r.factSummary}</h1>
+            <p className="text-xs text-gray-500 mt-1">
+              {r.id}｜
+              <Link href={`/scenarios/${r.scenarioId}`} className="text-blue-600 hover:underline">{r.scenarioName}</Link>
+              ｜{r.monitorObject}（{r.monitorObjectType}）
+            </p>
+          </div>
+          <div className="shrink-0">
+            {view.primaryAction.href ? (
+              <PrimaryNextAction label={view.primaryAction.label} href={view.primaryAction.href} tone={primaryTone} />
+            ) : (
+              <PrimaryNextAction
+                label={followUpDone ? (r.judgement === '关注结果' ? '已纳入持续关注' : '已确认查看并留存') : view.primaryAction.label}
+                onClick={() => setFollowUpDone(true)}
+                tone={followUpDone ? 'gray' : primaryTone}
+              />
+            )}
+          </div>
+        </div>
+
+        <DetailStatusSummary items={statusItems} className="mt-4 grid-cols-2 md:grid-cols-6" />
+
+        <div className="mt-4 bg-gray-50 border rounded p-3">
+          <p className="text-xs font-medium text-gray-500">当前结论</p>
+          <p className="text-sm text-gray-800 mt-1">{view.conclusion}</p>
+          {view.hint && (
+            <p className="text-xs mt-1 inline-flex items-center gap-1 font-medium text-purple-700">
+              {view.isTrial && <AlertTriangle className="h-3 w-3" />}
+              {view.hint}
+            </p>
+          )}
+        </div>
+
+        {!view.isTrial && r.judgement === '达到线索生成条件' && (
+          <p className="text-xs text-gray-400 mt-3">
+            达到线索生成条件只表示需要进入事实核实，不等于已经认定异常行为。认定只能在线索办理过程中形成。
+          </p>
+        )}
+      </div>
+
+      {/* 核心事实 */}
       <Card>
-        <CardHeader><CardTitle className="text-base">结果形成说明</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">关键事实</CardTitle></CardHeader>
         <CardContent>
-          <p className="text-sm text-gray-600">
-            {isTrial
-              ? '本结果依据待核准参数试算形成，仅用于业务评审，不生成正式异常行为线索。'
-              : `系统对${result.monitorObject}在${result.scenarioName}场景下${result.formationTime.slice(5, 10)}形成的业务事实进行了归集与判断。`}
-            相关判断依据为 {result.ruleVersion}，场景版本为 {result.scenarioVersion}。
+          <KeyFactGrid facts={view.keyFacts.map(kf => ({ label: kf.label, value: kf.value }))} />
+        </CardContent>
+      </Card>
+
+      {/* 工作区页签 */}
+      <DetailTabs tabs={WORKSPACES} active={workspace} onChange={switchWorkspace} />
+
+      {workspace === 'explain' && <ExplainWorkspace view={view} />}
+      {workspace === 'metrics' && <MetricsWorkspace view={view} />}
+      {workspace === 'evidence' && <EvidenceWorkspace view={view} />}
+      {workspace === 'rules' && <RulesWorkspace view={view} />}
+      {workspace === 'clue' && <ClueWorkspace view={view} />}
+      {workspace === 'versions' && <VersionsWorkspace view={view} />}
+    </div>
+  )
+}
+
+function viewLabel(viewKey: string): string {
+  const map: Record<string, string> = {
+    'clue-condition': '达到线索条件',
+    'follow-up': '关注结果',
+    unread: '待查看',
+    continuing: '持续关注',
+    'data-update': '数据更新',
+    'trial-hit': '试算命中',
+  }
+  return map[viewKey] ?? viewKey
+}
+
+// ============================================================
+// 结果说明
+// ============================================================
+function ExplainWorkspace({ view }: { view: NonNullable<ReturnType<typeof getResultDetailView>> }) {
+  const r = view.result
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader><CardTitle className="text-base">结果说明</CardTitle></CardHeader>
+        <CardContent className="text-sm text-gray-700 space-y-2">
+          <p>
+            <span className="text-gray-500">发生了什么：</span>
+            {r.factSummary}
+          </p>
+          <p>
+            <span className="text-gray-500">在什么范围：</span>
+            {r.scenarioName}场景｜监测对象 {r.monitorObject}｜形成时间 {r.formationTime.slice(0, 16).replace('T', ' ')}
+          </p>
+          <p>
+            <span className="text-gray-500">与什么比较：</span>
+            {view.isTrial ? '待核准候选口径' : '当前正式规则与阈值'}
+          </p>
+          <p>
+            <span className="text-gray-500">形成什么结果：</span>
+            {view.judgement}（当前去向：{view.destination}）
+          </p>
+          <p>
+            <span className="text-gray-500">当前不能说明什么：</span>
+            本页仅展示风险监测发现的事实，不作出异常行为认定结论，也不直接建议正式处置措施。
           </p>
         </CardContent>
       </Card>
 
-      {/* 关键事实 */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">关键事实</CardTitle></CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-            {Object.entries(result.keyFacts).map(([label, value]) => (
-              <div key={label} className="bg-gray-50 rounded p-3">
-                <div className="text-xs text-gray-500">{label}</div>
-                <div className="text-sm font-medium text-gray-900 mt-1">{value}</div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 行为过程（场景专属） */}
       <Card>
         <CardHeader><CardTitle className="text-base">行为过程</CardTitle></CardHeader>
         <CardContent>
-          <ResultBehavior result={result} />
+          <ResultBehavior result={r} />
         </CardContent>
       </Card>
 
-      {/* 规则条件逐项核对 */}
+      <Card>
+        <CardHeader><CardTitle className="text-base">后续核实事项</CardTitle></CardHeader>
+        <CardContent>
+          <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
+            {view.verifyItems.map((v, i) => <li key={i}>{v}</li>)}
+          </ul>
+          <p className="text-xs text-gray-400 mt-2">
+            以下事项将在异常行为线索的事实核实阶段由业务人员逐项确认，本页仅说明需要核实的内容，不在结果详情中完成认定。
+          </p>
+          {view.clue ? (
+            <Link href={`/clues/${view.clue.id}`} className="text-xs text-blue-600 hover:underline mt-2 inline-block">在线索详情中查看核实进展 →</Link>
+          ) : (
+            <p className="text-xs text-gray-400 mt-2">当前未生成异常行为线索；后续如达到线索条件，将在事实核实阶段办理。</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+// ============================================================
+// 指标与判断
+// ============================================================
+function MetricsWorkspace({ view }: { view: NonNullable<ReturnType<typeof getResultDetailView>> }) {
+  return (
+    <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{isTrial ? '试算条件逐项核对' : '规则条件逐项核对'}</CardTitle>
+          <CardTitle className="text-base">{view.isTrial ? '候选口径试算核对' : '规则条件核对'}</CardTitle>
         </CardHeader>
         <CardContent>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-gray-500">
                 <th className="pb-2">判断内容</th>
-                <th className="pb-2">{isTrial ? '试算参数' : '规则要求'}</th>
+                <th className="pb-2">{view.isTrial ? '候选口径' : '正式规则要求'}</th>
                 <th className="pb-2">本次实际情况</th>
                 <th className="pb-2">核对结果</th>
               </tr>
             </thead>
             <tbody>
-              {ruleChecks.map((c, i) => (
+              {view.ruleChecks.map((c, i) => (
                 <tr key={i} className="border-b">
                   <td className="py-2">{c.condition}</td>
                   <td className="py-2 text-gray-600">{c.requirement}</td>
                   <td className="py-2">{c.actual}</td>
                   <td className="py-2">
-                    <Badge className={`text-[10px] ${c.result === '满足' ? 'bg-green-100 text-green-800' : c.result === '试算命中' ? 'bg-purple-100 text-purple-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                      {c.result}
-                    </Badge>
+                    <Badge className={`text-[10px] ${c.result === '满足' || c.result === '试算命中' ? c.result === '试算命中' ? 'bg-purple-100 text-purple-800' : 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{c.result}</Badge>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="text-sm mt-3">
-            {isTrial ? (
-              <span className="text-purple-700">当前参数尚未正式生效，试算命中不作为正式线索生成依据。</span>
-            ) : (
-              <span className="text-gray-800">
-                {result.judgement === '达到线索生成条件'
-                  ? '结论：当前已达到当前生效规则规定的线索生成条件。'
-                  : '结论：当前未达到已生效规则规定的线索生成条件，作为关注或留存结果展示。'}
-              </span>
-            )}
+          <p className="text-sm mt-3 text-gray-800">{view.ruleCheckSummary}</p>
+          <p className="text-xs text-gray-400 mt-1">
+            {view.isTrial ? '以下核对依据为待核准候选口径，尚未正式生效，仅用于试算分析。' : '正式规则与行为基线不得混为一列；行为基线只用于解释和排序，不决定正式规则是否命中。'}
           </p>
         </CardContent>
       </Card>
+    </div>
+  )
+}
 
-      {/* 需要进一步核实的情况 */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">需要进一步核实的情况</CardTitle></CardHeader>
-        <CardContent>
-          <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
-            <li>是否存在合理的市场信息或业务原因解释本次行为</li>
-            <li>是否受到系统或交易参数临时调整影响</li>
-            <li>相关记录是否均属有效申报/访问且可追溯</li>
-            {isTrial && <li className="text-purple-700">候选参数与正式阈值的差异仅用于业务评审</li>}
-          </ul>
-          <p className="text-xs text-gray-400 mt-2">以上事项将在异常行为线索的核实阶段由业务人员逐项确认。本页仅展示风险监测发现的事实，不作出认定结论。</p>
-        </CardContent>
-      </Card>
-
-      {/* 比较参考 */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">比较参考</CardTitle></CardHeader>
-        <CardContent>
-          {comparisonRefs.length > 0 ? (
-            <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
-              {comparisonRefs.map(r => (
-                <li key={r.id}>{r.name}（{r.compareType}）— {r.description}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-gray-500">暂无适用的比较参考。</p>
-          )}
-          <p className="text-xs text-gray-400 mt-2">
-            提示：比较参考只用于解释当前行为是否突出和确定查看优先级，不改变正式阈值和线索生成条件。
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* 证据与原始记录 */}
+// ============================================================
+// 证据与明细
+// ============================================================
+function EvidenceWorkspace({ view }: { view: NonNullable<ReturnType<typeof getResultDetailView>> }) {
+  const r = view.result
+  return (
+    <div className="space-y-4">
       <Card>
         <CardHeader><CardTitle className="text-base">证据与原始记录</CardTitle></CardHeader>
         <CardContent>
@@ -317,7 +312,7 @@ export function ResultDetailView() {
               </tr>
             </thead>
             <tbody>
-              {evidence.map(e => (
+              {view.evidence.map(e => (
                 <tr key={e.name} className="border-b">
                   <td className="py-2">{e.name}</td>
                   <td className="py-2 text-gray-600">{e.count}</td>
@@ -328,111 +323,182 @@ export function ResultDetailView() {
               ))}
             </tbody>
           </table>
-          <div className="flex gap-3 mt-3">
-            <Link href={`/monitoring-data?resultId=${result.id}`} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
-              <FileText className="h-3 w-3" /> 查看原始记录
-            </Link>
+          <div className="flex gap-3 mt-3 flex-wrap">
             <Link
-              href={`/rules-knowledge?scenarioId=${result.scenarioId}&tab=formal-rules&ruleId=${parseRuleVersionRef(result.ruleVersion).ruleId ?? ''}&ruleVersion=${parseRuleVersionRef(result.ruleVersion).version ?? ''}`}
+              href={`/monitoring-data?resultId=${r.id}&entityId=${r.entityId ?? ''}&scenarioId=${r.scenarioId}`}
               className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
             >
-              <ShieldCheck className="h-3 w-3" /> 查看规则依据（定位形成时使用的版本）
+              <FileText className="h-3 w-3" /> 查看监测数据（原始记录）
+            </Link>
+            <Link href={view.ruleLinks.baselines.href} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3" /> 查看规则依据
             </Link>
           </div>
+          <p className="text-xs text-gray-400 mt-2">不在结果详情直接铺开全部原始数据字段，详细记录进入监测数据查看。</p>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+// ============================================================
+// 规则与来源
+// ============================================================
+function RulesWorkspace({ view }: { view: NonNullable<ReturnType<typeof getResultDetailView>> }) {
+  const r = view.result
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader><CardTitle className="text-base">本次使用规则</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          {view.isTrial ? (
+            <>
+              {view.ruleLinks.candidate ? (
+                <Link href={view.ruleLinks.candidate.href} className="flex items-center gap-3 border border-purple-100 rounded p-3 bg-purple-50/30 hover:bg-purple-50 transition-colors">
+                  <ShieldCheck className="h-5 w-5 text-purple-600 shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">{view.ruleLinks.candidate.label}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">候选口径版本 {r.trialMeta?.trialVersion}｜{r.trialMeta?.parameterNote}</p>
+                  </div>
+                  <ArrowRight className="h-3 w-3 text-gray-400 ml-auto" />
+                </Link>
+              ) : (
+                <p className="text-sm text-gray-500">本试算结果对应的候选口径信息不完整。</p>
+              )}
+              <p className="text-xs text-purple-700">当前口径尚未正式生效，本结果仅用于数据核实与业务评审。</p>
+            </>
+          ) : (
+            <>
+              {view.ruleLinks.formal ? (
+                <Link href={view.ruleLinks.formal.href} className="flex items-center gap-3 border rounded p-3 hover:bg-gray-50 transition-colors">
+                  <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">{view.ruleLinks.formal.label}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">定位到形成本结果时实际使用的规则版本</p>
+                  </div>
+                  <ArrowRight className="h-3 w-3 text-gray-400 ml-auto" />
+                </Link>
+              ) : (
+                <p className="text-sm text-gray-500">无法解析形成本结果的规则版本。</p>
+              )}
+              <p className="text-xs text-gray-500">本结果使用 {r.ruleVersion} 形成。即使规则后来更新，历史结果仍按形成时的版本解释。</p>
+            </>
+          )}
         </CardContent>
       </Card>
 
-      {/* 当前去向 */}
       <Card>
-        <CardHeader><CardTitle className="text-base">当前去向</CardTitle></CardHeader>
-        <CardContent>
-          {isTrial ? (
-            <p className="text-sm text-purple-700">当前结果仅用于规则评审，无正式办理去向。</p>
-          ) : result.associatedClueId ? (
-            <div className="text-sm text-gray-600 space-y-1">
-              <p>已生成异常行为线索，进入线索办理流程。</p>
-              <Link href={`/clues/${result.associatedClueId}`} className="text-blue-600 hover:underline">
-                查看线索 {result.associatedClueId}
+        <CardHeader><CardTitle className="text-base">来源制度与业务口径</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <Link href={view.ruleLinks.archives.href} className="flex items-center gap-3 border rounded p-3 hover:bg-gray-50 transition-colors">
+            <FileText className="h-5 w-5 text-gray-600 shrink-0" />
+            <div>
+              <p className="text-sm font-medium text-gray-800">监管资料与案例档案</p>
+              <p className="text-xs text-gray-500 mt-0.5">查看来源制度、业务口径、场景设计档案与相关案例</p>
+            </div>
+            <ArrowRight className="h-3 w-3 text-gray-400 ml-auto" />
+          </Link>
+          <p className="text-xs text-gray-400">规则、阈值与行为基线进入“规则阈值与行为基线”；制度原文、业务口径与案例进入“监管资料与案例档案”。</p>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+// ============================================================
+// 关联线索
+// ============================================================
+function ClueWorkspace({ view }: { view: NonNullable<ReturnType<typeof getResultDetailView>> }) {
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">关联异常行为线索</CardTitle></CardHeader>
+      <CardContent>
+        {view.clue ? (
+          <div className="space-y-2">
+            <div className="border rounded p-3">
+              <div className="flex items-center gap-2 text-sm flex-wrap">
+                <span className="font-medium text-gray-900">{view.clue.id}</span>
+                <Badge className="text-[10px] bg-blue-100 text-blue-800">已生成异常行为线索</Badge>
+              </div>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-sm text-gray-600">
+                <span>当前办理阶段：<span className="font-medium">{view.clue.stage}</span></span>
+                <span>认定状态：<span className="font-medium">{view.clue.recognitionResult}</span></span>
+                <span>监测等级：<span className="font-medium">{view.clue.monitoringLevel}</span></span>
+              </div>
+              <p className="text-xs text-gray-400 mt-2">
+                本结果已作为主监测结果生成异常行为线索，后续事实核实、异常行为认定和分类处置在线索详情中办理。
+              </p>
+              <Link href={`/clues/${view.clue.id}`} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-orange-700 hover:underline">
+                查看异常行为线索 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
-          ) : result.judgement === '关注结果' ? (
-            <div className="text-sm text-gray-600 space-y-1">
-              <p>当前作为关注结果持续观察，后续达到线索条件时再生成异常行为线索。</p>
-              <p className="text-xs text-gray-400">关注原因与复查安排在线索办理页面登记。</p>
-            </div>
-          ) : result.destination === '已查看并留存' ? (
-            <p className="text-sm text-gray-600">已查看并留存，保留作为后续监测和查询依据。</p>
-          ) : result.destination === '数据修正后已更新' ? (
-            <p className="text-sm text-gray-600">因数据问题重新计算形成了新版本，当前展示最新有效版本。</p>
-          ) : (
-            <p className="text-sm text-gray-600">当前去向：{result.destination}。</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 数据与版本说明 */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">数据与版本说明</CardTitle></CardHeader>
-        <CardContent>
-          <div className="text-xs text-gray-500 space-y-1">
-            <p>数据统计截止：{result.formationTime.slice(0, 16).replace('T', ' ')}</p>
-            <p>场景版本：{result.scenarioVersion}｜规则版本：{result.ruleVersion}</p>
-            <p>当前结果版本：v{result.version}{result.previousVersionId ? `（由 ${result.previousVersionId} 更新而来）` : ''}</p>
-            {result.trialMeta && (
-              <p className="text-purple-700">试算版本：{result.trialMeta.ruleId}（{result.trialMeta.trialVersion}）｜{result.trialMeta.parameterNote}</p>
-            )}
           </div>
-          {result.previousVersionId && (
-            <Link href={`/monitoring-results/${result.previousVersionId}`} className="text-xs text-blue-600 hover:underline mt-2 inline-block">
-              查看上一版本（仅追溯）
-            </Link>
+        ) : view.isTrial ? (
+          <p className="text-sm text-purple-700">试算结果不生成正式异常行为线索，当前无正式业务去向。</p>
+        ) : view.result.judgement === '达到线索生成条件' ? (
+          <p className="text-sm text-gray-600">已达到线索生成条件，但尚未生成异常行为线索，当前等待确认后续去向。结果详情不提供“立即生成线索”操作。</p>
+        ) : (
+          <p className="text-sm text-gray-600">
+            当前结果{view.result.judgement === '关注结果' ? '作为关注结果持续观察，后续达到线索条件时再生成异常行为线索。' : '无需进入线索办理，保留作为历史追溯资料。'}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+// ============================================================
+// 数据更新（版本）
+// ============================================================
+function VersionsWorkspace({ view }: { view: NonNullable<ReturnType<typeof getResultDetailView>> }) {
+  const r = view.result
+  return (
+    <div className="space-y-4">
+      <Card id="data-version">
+        <CardHeader><CardTitle className="text-base">数据与结果版本</CardTitle></CardHeader>
+        <CardContent className="text-xs text-gray-600 space-y-1.5">
+          <p>数据统计截止：{r.formationTime.slice(0, 16).replace('T', ' ')}</p>
+          <p>场景版本：{r.scenarioVersion}｜规则版本：{r.ruleVersion}</p>
+          <p>当前结果版本：v{r.version}{r.previousVersionId ? `（由 ${r.previousVersionId} 更新而来）` : ''}</p>
+          {r.trialMeta && (
+            <p className="text-purple-700">试算版本：{r.trialMeta.ruleId}（{r.trialMeta.trialVersion}）｜{r.trialMeta.parameterNote}</p>
           )}
         </CardContent>
       </Card>
 
-      {/* 纳入持续关注演示弹窗 */}
-      {followUpOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-xl p-5 w-[420px]">
-            <h3 className="text-base font-bold text-gray-900">纳入持续关注</h3>
-            <p className="text-sm text-gray-500 mt-1">对结果 {result.id} 纳入持续观察。</p>
-            <div className="mt-3 space-y-2 text-xs">
-              <label className="block">
-                <span className="text-gray-500">关注原因</span>
-                <input className="border rounded px-2 py-1 w-full mt-1 text-sm" defaultValue="行为较历史或同场情况突出，持续观察" />
-              </label>
-              <label className="block">
-                <span className="text-gray-500">计划复查时间</span>
-                <input className="border rounded px-2 py-1 w-full mt-1 text-sm" defaultValue="2026-08-09" />
-              </label>
-              <label className="block">
-                <span className="text-gray-500">负责人</span>
-                <select className="border rounded px-2 py-1 w-full mt-1 text-sm">
-                  <option>张建国</option>
-                  <option>李思琪</option>
-                  <option>王建伟</option>
-                </select>
-              </label>
+      {r.previousVersionId && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">数据更新前后</CardTitle></CardHeader>
+          <CardContent className="text-sm text-gray-600 space-y-2">
+            <div className="bg-gray-50 border rounded p-3">
+              <p className="text-xs font-medium text-gray-500">原结果（保留用于追溯）</p>
+              <p className="text-xs mt-1"><span className="text-gray-400">编号：</span>{r.previousVersionId}</p>
+              <Link href={`/monitoring-results/${r.previousVersionId}`} className="text-xs text-blue-600 hover:underline mt-1 inline-block">查看原结果 →</Link>
             </div>
-            <p className="text-xs text-orange-600 mt-3">
-              本操作仅更新当前原型演示状态，不代表生产提交。
+            <div className="bg-cyan-50 border border-cyan-100 rounded p-3">
+              <p className="text-xs font-medium text-cyan-800">新结果（当前展示）</p>
+              <p className="text-xs mt-1"><span className="text-gray-400">编号：</span>{r.id}</p>
+              <p className="text-xs mt-0.5"><span className="text-gray-400">判断结果：</span>{r.judgement}</p>
+            </div>
+            <p className="text-xs text-gray-400">数据修正不会覆盖原结果；原版本保留用于追溯。是否影响关联线索需在数据复核后确认。</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {view.clue && view.result.destination === '数据修正后已更新' && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">对关联线索的影响</CardTitle></CardHeader>
+          <CardContent>
+            <p className="text-sm text-yellow-800">
+              本结果数据更新可能影响关联线索（{view.clue.id}）的核实依据。原线索记录保持不变，已生成业务复核提示，待复核后决定是否更正。
             </p>
-            <div className="flex justify-end gap-2 mt-4">
-              <button className="border rounded px-3 py-1.5 text-sm hover:bg-gray-50" onClick={() => setFollowUpOpen(false)}>
-                取消
-              </button>
-              <button
-                className="bg-yellow-600 text-white rounded px-3 py-1.5 text-sm hover:bg-yellow-700"
-                onClick={() => {
-                  setFollowUpDone(true)
-                  setFollowUpOpen(false)
-                }}
-              >
-                确认纳入持续关注
-              </button>
-            </div>
-          </div>
-        </div>
+            <Link href={`/clues/${view.clue.id}`} className="text-xs text-blue-600 hover:underline mt-2 inline-block">查看线索与复核提示 →</Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {!r.previousVersionId && r.dataStatus === '数据完整' && (
+        <p className="text-xs text-gray-400">当前数据完整，未发生数据修正，无更新前后版本。</p>
       )}
     </div>
   )

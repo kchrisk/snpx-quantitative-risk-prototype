@@ -165,6 +165,8 @@ export interface ListParams {
   clauseId?: string
   /** 线索详情定位区域（从预警处置等新入口进入时滚动定位） */
   section?: string
+  /** 详情页工作区页签（场景/结果/线索详情共用），写入 URL 刷新可恢复 */
+  ws?: string
 }
 
 const LIST_PARAM_KEYS: (keyof ListParams)[] = [
@@ -228,6 +230,7 @@ const LIST_PARAM_KEYS: (keyof ListParams)[] = [
   'ruleVersion',
   'clauseId',
   'section',
+  'ws',
 ]
 
 type WhitelistMap = Partial<Record<keyof ListParams, readonly string[]>>
@@ -314,6 +317,7 @@ const FREE_KEYS: (keyof ListParams)[] = [
   'ruleVersion',
   'clauseId',
   'section',
+  'ws',
 ]
 
 const MAX_LENGTH = 64

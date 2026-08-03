@@ -75,6 +75,16 @@ export {
   getWarningFocusReason,
 } from './selectors-round2'
 export {
+  getScenarioDetailView,
+  getResultDetailView,
+  getClueDetailView,
+  getCluePrimaryAction,
+  getClueDefaultWorkspace,
+  getEntityDetailView,
+  getResultAssociatedClueId,
+  getEntityActiveClues,
+} from './selectors-detail'
+export {
   getCurrentDataIssues,
   getHistoricalDataIssues,
   getDataIssueStats,
@@ -141,3 +151,10 @@ export type {
   EntityHandlingRow,
   HandlingProgressRow,
 } from './selectors-round2'
+export type {
+  ScenarioDetailView,
+  ResultDetailView,
+  ClueDetailView,
+  EntityDetailView,
+  PrimaryAction,
+} from './selectors-detail'
