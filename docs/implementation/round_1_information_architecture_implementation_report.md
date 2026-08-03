@@ -121,8 +121,10 @@
 - `pnpm typecheck`：0 错误
 - `pnpm lint`：0 警告
 - 原测试：159 通过（domain 10 / business-invariants 25 / core-chain 28 / entity-chain 37 / round-final 39 / navigation 8 / search-params 12）
-- 新增测试：52 通过（navigation.test.ts 重写后 20；round-1-clue-views 26；rules-knowledge-split 14）
-- 总测试：211 通过（9 个测试文件）
+- 新增测试：53 通过（navigation.test.ts 由 8 项重写为 17 项，净增 9；round-1-clue-views 26；rules-knowledge-split 14；round-1-routes 4）
+- 总测试：212 通过（10 个测试文件）
+
+> 核准记录（第二轮修正）：初稿把"新增测试"写为 52、总测试写为 211、测试文件写为 9 个，与实际不完全对应。经逐文件核对 `src/test/*.ts` 与 `src/lib/search-params/search-params.test.ts`：第一轮开始时基线为 159 项；第一轮新增共 53 项（navigation.test.ts 由 8 项重写为 17 项，净增 9；round-1-clue-views.test.ts 新增 26；rules-knowledge-split.test.ts 新增 14；round-1-routes.test.ts 新增 4——该文件在初稿分项中遗漏）；当前总数为 212 项、10 个测试文件。本项仅修正文档记录，未改动任何测试以迎合原数字。
 - `pnpm build`：通过，新增 4 条路由均出现在构建输出；`/rules-knowledge` 仍在
 - `git diff --check`：无空白错误
 
@@ -136,6 +138,18 @@
 - 预警处置路径：预警处置 → 处置事项 → 线索详情，无新预警编号，认定状态与预警等级分开展示，处置项仅来自符合条件线索，返回"返回预警处置"存在。
 - 规则知识路径：规则阈值与行为基线查看正式规则；监管资料与案例档案查看制度与场景设计档案；旧 `/rules-knowledge` 提供两入口，无 404。
 - 修复记录：验收中发现并修复了一个**既有**线索详情 hydration 失败（`<p>` 非法包裹 `<Badge>`（`div`）导致浏览器解析自动闭合 `<p>` 与 React 服务端 HTML 不一致），该问题使含认定记录的 6 条线索详情控制台报错；修复后全部 15 条线索详情 0 控制台错误。
+
+**Hydration 缺陷修复证据（第二轮补充）**：
+
+| 项 | 内容 |
+| --- | --- |
+| 修改文件 | `src/app/(main)/clues/[clueId]/clue-detail-view.tsx` |
+| 具体组件 | 线索详情「异常行为认定」卡片 `Card id="clue-section-recognition"` 的 `CardContent`，原结构为 `<p>认定结果：<Badge …/></p>` |
+| 原因 | `<p>` 是行内内容容器，不允许包含块级元素；`Badge` 最终渲染为 `<div>`，浏览器解析 HTML 时自动闭合 `<p>`，使浏览器 DOM 与 React 服务端 HTML 结构不一致，触发 hydration 失败 |
+| 修复方式 | 将 `<p>` 改为 `<div>`，并保持 `RecognitionBadge` 的样式结构（提交 9044e01 中的最小 1 处嵌套修改） |
+| 受影响线索范围 | 6 条含正式认定记录（`recognitionResult` 非 `尚未认定`）的线索详情：`XS-20260802-0006`（认定为异常行为）、`XS-20260802-0007`（认定为异常行为）、`XS-20260802-0008`（认定为异常行为）、`XS-20260802-0009`（不认定为异常行为）、`XS-20260802-0012`（认定为异常行为）、`XS-20260802-0014`（暂无法认定） |
+| 所属提交 | `9044e0192959e63dd8afa8292dfb0b22a5354c2b`（feat(prototype): add task board and warning disposition views） |
+| 回归验证 | `scripts/verify-round1-browser.cjs` 浏览器验收：修复后全部 15 条线索详情页面控制台 0 错误；预警处置下钻线索详情路径无 Hydration 报错。该修复仅说明既有缺陷已被修正，不代表线索详情已完成第三轮业务导向重构。 |
 
 ## 11. 已知限制
 
@@ -163,4 +177,4 @@
 
 **第一轮信息架构与入口重构完成，可以进入第二轮页面重构评审。**
 
-已完成：新版 5 组 11 项导航可交互；4 个新页面入口与真实数据聚合；P08 拆分与旧路由兼容；全部自动化检查通过（211 项测试、typecheck、lint、build、package check）；浏览器验收通过（11 项导航 + 3 条业务路径，控制台无错误）。第二轮尚未开始。
+已完成：新版 5 组 11 项导航可交互；4 个新页面入口与真实数据聚合；P08 拆分与旧路由兼容；全部自动化检查通过（212 项测试、typecheck、lint、build、package check）；浏览器验收通过（11 项导航 + 3 条业务路径，控制台无错误）。第二轮尚未开始。

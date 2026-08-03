@@ -36,17 +36,19 @@
 
 ## 4. 统计总览
 
-> 第一轮实施后回填。仅统计第一轮涉及条目（信息架构、导航、业务不变量、P02/P07/P10/P11 第一轮要求、Mock 第一轮要求）。
+> 第二轮实施后回填。累计统计第一轮与第二轮涉及条目（信息架构、导航、业务不变量、7 个日常入口页面第二轮要求、Mock 第二轮要求）。
 
 | 维度 | 数量 |
 | --- | --- |
 | 第一轮涉及条目数 | 24 |
+| 第二轮涉及条目数（7 个日常入口页面 + 重点主体 Mock + 验收交叉） | 21 |
 | 第一轮已验证 | 22 |
+| 第二轮已验证 | 20 |
 | 实施中（场景设计档案最小聚合已完成，完整档案留待第三轮） | 1 |
 | 存在阻碍 / 待业务确认（结算数据） | 1 |
-| 尚未实施（第一轮范围内） | 0 |
+| 尚未实施（第一轮/第二轮范围内） | 0 |
 
-> 说明：P11-REQ-002（场景设计档案完整详情）与 MOCK-006（结算数据）不属于第一轮完成范围，分别标记"实施中（最小聚合）"与"待业务确认"。
+> 说明：P11-REQ-002（场景设计档案完整详情）与 MOCK-006（结算数据）不属于第二轮完成范围，分别标记"实施中（最小聚合）"与"待业务确认"。第二轮 7 个日常入口页面全部实现，跨页面一致性测试见 `src/test/round-2-daily-entries.test.ts`。
 
 ---
 
@@ -84,11 +86,11 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P01-REQ-001 | 默认视图为"最新完整监测日" | `P01 风险监测驾驶舱…v0.2.md` §四 | `/dashboard` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现默认近7天，`getDashboardView` 需调整 |
-| P01-REQ-002 | 4 个核心数字（合并期限入在办线索） | `P01 风险监测驾驶舱…v0.2.md` §三 | `/dashboard` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现为 5 核心数字 |
-| P01-REQ-003 | 第一屏：运行状态 → 4 核心数字 → 重点关注 → 一个分析区域 | `P01 风险监测驾驶舱…v0.2.md` §五、§六 | `/dashboard` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；信息顺序需调整 |
-| P01-REQ-004 | 无综合市场风险分、风险主体排行、装饰性地图 | 总控稿 §十六；`P01 风险监测驾驶舱…v0.2.md` §十六 | `/dashboard` | 第二轮 | 已验证 | 现有页面无相关组件 | `round-final.test.ts` 禁止概念扫描 | 待实施后补充 | 当前实现判断：已具备 |
-| P01-REQ-005 | 试算结果不进入正式统计 | 总控稿 §三.3 | `/dashboard` | 第二轮 | 已验证 | `getDashboardView` 排除 trial | `round-final.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
+| P01-REQ-001 | 默认视图为"最新完整监测日" | `P01 风险监测驾驶舱…v0.2.md` §四 | `/dashboard` | 第二轮 | 已验证 | `getDashboardView('最新完整监测日')` 新增 scope；`dashboardBounds` 处理 day/7d/30d | `src/test/round-2-daily-entries.test.ts`「驾驶舱最新完整监测日默认视图」 | 浏览器 task1：驾驶舱默认加载且数字与结果页一致 | 当前实现判断：第二轮已完成；默认 `monitoringTime=最新完整监测日` |
+| P01-REQ-002 | 4 个核心数字（合并期限入在办线索） | `P01 风险监测驾驶舱…v0.2.md` §三 | `/dashboard` | 第二轮 | 已验证 | `dashboard/page.tsx` 渲染 4 个 `CompactStatCard`；`core.reachEntities/reachScenarios` 新增 | `src/test/round-2-daily-entries.test.ts`「跨页面正式结果口径一致」 | 浏览器 task1：达到线索条件数字与结果列表一致 | 当前实现判断：第二轮已完成；正式结果/达到线索条件/在办线索/近期涉及主体 |
+| P01-REQ-003 | 第一屏：运行状态 → 4 核心数字 → 重点关注 → 一个分析区域 | `P01 风险监测驾驶舱…v0.2.md` §五、§六 | `/dashboard` | 第二轮 | 已验证 | `dashboard/page.tsx`：`StatusBanner` 运行状态条 → 4 卡 → 当前重点关注 → 监测分析（结果趋势/场景分布/主体分布页签） | `src/test/round-2-daily-entries.test.ts`「重点关注事项按业务优先级排序」 | 浏览器：7 页逐页验收 PASS | 当前实现判断：第二轮已完成 |
+| P01-REQ-004 | 无综合市场风险分、风险主体排行、装饰性地图 | 总控稿 §十六；`P01 风险监测驾驶舱…v0.2.md` §十六 | `/dashboard` | 第二轮 | 已验证 | 现有页面无相关组件 | `round-final.test.ts` + `round-2-daily-entries.test.ts` 禁止概念扫描 | 浏览器：7 页逐页验收 PASS | 当前实现判断：已具备 |
+| P01-REQ-005 | 试算结果不进入正式统计 | 总控稿 §三.3 | `/dashboard` | 第二轮 | 已验证 | `getDashboardView` 排除 trial | `round-final.test.ts` + `round-2-daily-entries.test.ts`「正式与试算结果集合无交叉」 | 浏览器 task5：试算页无正式线索操作 | 当前实现判断：已具备 |
 
 ### 7.2 业务办理看板（P02）
 
@@ -96,16 +98,16 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | P02-REQ-001 | 只聚合现有线索数据，4 核心数字 | `业务办理看板…v0.1.md` §七 | `/task-board` | 第一轮 | 已验证 | `src/app/(main)/task-board/page.tsx` + `getTaskBoardStats` | `src/test/round-1-clue-views.test.ts`（在办=线索工作台 active） | 浏览器：4 卡片为真实数字 | 当前实现判断：第一轮已完成；数字均从选择器派生，未硬编码设计稿示例数字 |
 | P02-REQ-002 | 优先办理事项（前5条）按超期→临期→严重预警→待认定→待处置排序 | `业务办理看板…v0.1.md` §八 | `/task-board` | 第一轮 | 已验证 | `getPriorityTaskItems`（业务顺序评分） | `src/test/round-1-clue-views.test.ts`（排序断言） | 浏览器：优先事项展示真实线索 9 项字段 | 当前实现判断：第一轮已完成；顺序含数据更新待复核与监管转办原因 |
-| P02-REQ-003 | 办理阶段/期限/预警概况/场景与主体分布 | `业务办理看板…v0.1.md` §九—§十三 | `/task-board` | 第一轮 | 已验证 | `getStageDistribution`/`getDeadlineBreakdown`/`getWarningDispositionStats` | `src/test/round-1-clue-views.test.ts` | 浏览器：阶段/期限/预警概况三卡 | 当前实现判断：第一轮已完成阶段/期限/预警概况；场景与主体分布留待第二轮 |
+| P02-REQ-003 | 办理阶段/期限/预警概况/场景与主体分布 | `业务办理看板…v0.1.md` §九—§十三 | `/task-board` | 第一轮 | 已验证 | `getStageDistribution`/`getDeadlineBreakdown`/`getWarningDispositionStats` + 第二轮新增 `getSceneHandlingDistribution`/`getEntityHandlingDistribution`/`getRecentHandlingProgress` | `src/test/round-1-clue-views.test.ts` + `src/test/round-2-daily-entries.test.ts`「业务办理看板补充选择器」 | 浏览器 task2：看板优先事项 → 线索详情 PASS | 当前实现判断：第二轮已完成，补齐场景办理分布、主体办理分布、最近办理进展 |
 | P02-REQ-004 | 全页主要操作"查看线索工作台" | `业务办理看板…v0.1.md` §一 | `/task-board` | 第一轮 | 已验证 | `task-board/page.tsx` 主按钮 | 浏览器：主操作存在并跳转 | 浏览器 PASS | 当前实现判断：第一轮已完成 |
 
 ### 7.3 重点主体监测（P03）
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P03-REQ-001 | 改名"重点主体监测"，默认展示重点关注主体 | `重点主体监测…v0.2.md` §一、§四 | `/market-entities` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有 `sortEntitiesByPriority` 可复用 |
-| P03-REQ-002 | "重点关注主体"判定：近期正式结果或在办/预警线索或多场景 | `重点主体监测…v0.2.md` §四 | `/market-entities` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；需新增判定逻辑 |
-| P03-REQ-003 | 无主体风险分/等级/违规概率 | `重点主体监测…v0.2.md` §禁止 | `/market-entities` | 第二轮 | 已验证 | `MarketEntity` 无评分字段 | `round-final.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
+| P03-REQ-001 | 改名"重点主体监测"，默认展示重点关注主体 | `重点主体监测…v0.2.md` §一、§四 | `/market-entities` | 第二轮 | 已验证 | `market-entities-view.tsx` h1 改名 + `getEntityRows`/`getEntityMonitorSummary`；`tab=focus` 默认 | `src/test/round-2-daily-entries.test.ts`「重点主体监测选择器」 | 浏览器 task3：重点主体 → 主体详情 PASS | 当前实现判断：第二轮已完成 |
+| P03-REQ-002 | "重点关注主体"判定：近期正式结果或在办/预警线索或多场景 | `重点主体监测…v0.2.md` §四 | `/market-entities` | 第二轮 | 已验证 | `selectors-round2.ts` `isFocusEntity`（在办/临期超期/正式预警/数据待复核/监管转办/多场景/达到线索条件） | `src/test/round-2-daily-entries.test.ts`「重点关注主体数量与概况一致」「重点关注主体均有可解释的关注原因」 | 浏览器 task3：存在在办线索视图正常 | 当前实现判断：第二轮已完成 |
+| P03-REQ-003 | 无主体风险分/等级/违规概率 | `重点主体监测…v0.2.md` §禁止 | `/market-entities` | 第二轮 | 已验证 | `MarketEntity` 无评分字段；列表无风险评分列 | `round-final.test.ts` + `round-2-daily-entries.test.ts`「页面不包含禁止业务概念」 | 浏览器 task3：列表不出现高风险主体 | 当前实现判断：已具备 |
 
 ## 8. 风险识别
 
@@ -113,17 +115,17 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P04-REQ-001 | 改名"风险场景目录"，运行状态前置 | `风险场景目录…v0.2.md` §一、§四 | `/scenarios` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有页面结构需调整 |
-| P04-REQ-002 | 规则状态与运行状态两个独立字段 | `风险场景目录…v0.2.md` §五 | `/scenarios` | 第二轮 | 已验证 | 现有 `RuleStatus`/`RunStatus` | `core-chain.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
-| P04-REQ-003 | 主要操作按状态变化：查看结果/试算/数据问题/启用条件 | `风险场景目录…v0.2.md` §六 | `/scenarios` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；待核准场景结果数需"（试算）"标注（P02-C1） |
+| P04-REQ-001 | 改名"风险场景目录"，运行状态前置 | `风险场景目录…v0.2.md` §一、§四 | `/scenarios` | 第二轮 | 已验证 | `scenarios-view.tsx` h1 改名；`getScenarioDirectoryRows` 顶部概况与受影响提示 | `src/test/round-2-daily-entries.test.ts`「风险场景目录选择器」 | 浏览器 task4：暂不可监测场景 → 数据运行监测 PASS | 当前实现判断：第二轮已完成 |
+| P04-REQ-002 | 规则状态与运行状态两个独立字段 | `风险场景目录…v0.2.md` §五 | `/scenarios` | 第二轮 | 已验证 | `getScenarioDirectoryRows` 独立 `ruleStatus`/`runStatus` 列 | `core-chain.test.ts` + `round-2-daily-entries.test.ts`「规则状态与运行状态分开统计」 | 浏览器：场景目录两列分开展示 | 当前实现判断：已具备 |
+| P04-REQ-003 | 主要操作按状态变化：查看结果/试算/数据问题/启用条件 | `风险场景目录…v0.2.md` §六 | `/scenarios` | 第二轮 | 已验证 | `getScenarioDirectoryRows` `primaryAction` 按规则/运行状态派生 | `src/test/round-2-daily-entries.test.ts`「每行唯一主要操作按状态变化」 | 浏览器 task4/task5：数据问题与试算入口正确 | 当前实现判断：第二轮已完成；待核准场景显示"试算结果/试算命中"，暂不可监测显示"本期正式结果尚未形成" |
 
 ### 8.2 风险监测结果（P05）
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P05-REQ-001 | 正式/试算强区分 | `风险监测结果…v0.2.md` §三 | `/monitoring-results` | 第二轮 | 已验证 | `FormalTrialTabs` | `round-final.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
-| P05-REQ-002 | 六类业务分类视图 | `风险监测结果…v0.2.md` §四 | `/monitoring-results` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；需新增业务分类视图 |
-| P05-REQ-003 | 首屏：正式/试算 + 分类 + 常用视图 + 结果列表 | `风险监测结果…v0.2.md` §首屏 | `/monitoring-results` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
+| P05-REQ-001 | 正式/试算强区分 | `风险监测结果…v0.2.md` §三 | `/monitoring-results` | 第二轮 | 已验证 | 正式/试算页签 + 试算紫色提示横幅；`applyFormalResultView`/`applyTrialResultView` | `round-final.test.ts` + `round-2-daily-entries.test.ts`「风险监测结果选择器」 | 浏览器 task5：试算页明确非正式 | 当前实现判断：已具备 |
+| P05-REQ-002 | 六类业务分类视图 | `风险监测结果…v0.2.md` §四 | `/monitoring-results` | 第二轮 | 已验证 | `RISK_CATEGORIES` 单一配置 + 页面分类入口（category 参数） | `src/test/round-2-daily-entries.test.ts`「六类风险识别分类单一配置」 | 浏览器：分类入口可筛选 | 当前实现判断：第二轮已完成；与场景目录共用同一映射 |
+| P05-REQ-003 | 首屏：正式/试算 + 分类 + 常用视图 + 结果列表 | `风险监测结果…v0.2.md` §首屏 | `/monitoring-results` | 第二轮 | 已验证 | `monitoring-results-view.tsx` 首屏结构 + 常用视图（view 参数） | `src/test/round-2-daily-entries.test.ts`「正式结果常用视图过滤正确」 | 浏览器 task1：达到线索条件视图可进入 | 当前实现判断：第二轮已完成 |
 
 ## 9. 线索预警
 
@@ -131,9 +133,9 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P06-REQ-001 | 首屏：在办/已办结 + 常用阶段视图 + 简洁查询 + 线索列表 | `线索工作台…v0.2.md` §三 | `/clues` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有页面需简化首屏 |
-| P06-REQ-002 | 与预警处置明确分工，不展示非正式预警 | `线索工作台…v0.2.md` §去重 | `/clues` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
-| P06-REQ-003 | 主要操作"查看线索详情" | `线索工作台…v0.2.md` §一 | `/clues` | 第二轮 | 已验证 | 现有列表→详情跳转 | `navigation.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
+| P06-REQ-001 | 首屏：在办/已办结 + 常用阶段视图 + 简洁查询 + 线索列表 | `线索工作台…v0.2.md` §三 | `/clues` | 第二轮 | 已验证 | `clues-view.tsx` 首屏结构 + `getActiveClueViewCounts`/`getClosedClueViewCounts` 常用视图 | `src/test/round-2-daily-entries.test.ts`「线索工作台选择器」 | 浏览器：7 页逐页验收 PASS | 当前实现判断：第二轮已完成；h1 改名"线索工作台" |
+| P06-REQ-002 | 与预警处置明确分工，不展示非正式预警 | `线索工作台…v0.2.md` §去重 | `/clues` | 第二轮 | 已验证 | 页面提供"查看预警处置"入口，在办视图只含正式阶段 | `src/test/round-2-daily-entries.test.ts`「预警处置是全部在办线索的子集」 | 浏览器：线索工作台仅一个预警入口 | 当前实现判断：第二轮已完成 |
+| P06-REQ-003 | 主要操作"查看线索详情" | `线索工作台…v0.2.md` §一 | `/clues` | 第二轮 | 已验证 | 每行唯一 `detailHrefWithContext` 查看详情；移除列表内分派/登记操作 | `navigation.test.ts` + `round-2-daily-entries.test.ts`「列表页只提供查看详情类主要操作」 | 浏览器 task2：线索详情返回上下文保留 | 当前实现判断：已具备 |
 
 ### 9.2 预警处置（P07）
 
@@ -220,18 +222,18 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MOCK-001 | 业务办理看板从现有线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.1 | `/task-board` | 第一轮 | 已验证 | `getTaskBoardStats`/`getPriorityTaskItems`/`getStageDistribution`/`getDeadlineBreakdown`（`selectors-deepened.ts`） | `src/test/round-1-clue-views.test.ts` | 浏览器 PASS | 当前实现判断：第一轮已完成；只读派生，不新增对象 |
 | MOCK-002 | 预警处置从现有线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.2 | `/warning-disposition` | 第一轮 | 已验证 | `getWarningDispositionStats`/`getWarningItems`/`getDisposalItems`/`getCompletedDisposalItems`/`getTempProtectionClues` | `src/test/round-1-clue-views.test.ts` | 浏览器 PASS | 当前实现判断：第一轮已完成；只读筛选，不新增对象 |
-| MOCK-003 | 重点主体从现有主体及关联结果、线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.3 | `/market-entities` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
+| MOCK-003 | 重点主体从现有主体及关联结果、线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.3 | `/market-entities` | 第二轮 | 已验证 | `getFocusEntities`/`getEntityRows`/`getEntityMonitorSummary`（`selectors-round2.ts`）只读派生，不新增实体 | `src/test/round-2-daily-entries.test.ts`「重点主体监测选择器」「重点主体中的在办线索数可追溯」 | 浏览器 task3：重点主体视图正常 | 当前实现判断：第二轮已完成；未新增风险评分/等级/违规概率 |
 | MOCK-004 | 场景设计档案聚合已有对象 | `04_mock_data_contract_addendum_v0.2.md` §2.4 | `/knowledge-archives` | 第三轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
 | MOCK-005 | 不增加重复业务实体 | `04_mock_data_contract_addendum_v0.2.md` §3 | 全局 | 全部轮次 | 已验证 | 第一轮未修改 `src/domains/types.ts`，未新增 fixture 文件；`grep "export interface" src/domains/types.ts` 数量不变 | `src/test/round-1-clue-views.test.ts`（无新编号断言）、`rules-knowledge-split.test.ts`（不复制数据 ID 断言） | — | 当前实现判断：第一轮通过代码审查验证，无 `Warning`/`Task`/`HighRiskEntity`/`SceneArchive` 类型 |
 | MOCK-006 | 结算数据不存在，标记为数据能力缺口 | `04_mock_data_contract_addendum_v0.2.md` §4 | `/monitoring-data` | 待业务确认 | 待业务确认 | 第一轮未触碰 `/monitoring-data`，未伪造结算数据 | — | — | 当前实现判断：结算数据为数据能力缺口，留待数据页面重构轮次正式处理 |
 | MOCK-006 | 结算数据不存在，标记为数据能力缺口 | `04_mock_data_contract_addendum_v0.2.md` §4 | `/monitoring-data` | 待业务确认 | 待业务确认 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：需要业务确认；不得用成交数据伪装，不得直接采用设计稿示例数字作为 fixture 事实 |
-| MOCK-007 | 新增聚合选择器配套 Vitest 测试 | `04_mock_data_contract_addendum_v0.2.md` §6 | 全局 | 各轮次 | 已验证 | `selectors-deepened.ts` 新增 11 个派生选择器 | `src/test/round-1-clue-views.test.ts`（26 测试）、`rules-knowledge-split.test.ts`（14 测试） | — | 当前实现判断：第一轮已具备；选择器均有明确返回类型与跨页面口径一致性测试 |
+| MOCK-007 | 新增聚合选择器配套 Vitest 测试 | `04_mock_data_contract_addendum_v0.2.md` §6 | 全局 | 各轮次 | 已验证 | 第一轮 `selectors-deepened.ts` 11 个 + 第二轮 `selectors-round2.ts` 20 余个派生选择器 | 第一轮测试 + `src/test/round-2-daily-entries.test.ts`（49 测试） | — | 当前实现判断：已具备；第二轮选择器均有明确返回类型与跨页面口径一致性测试 |
 
 ## 14. 验收与交叉要求
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ACCEPT-001 | 核心任务路径可独立完成且状态不被误解 | `05_prototype_acceptance_checklist_v0.2.md` §5 | 各业务路径 | 各轮次 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 每轮完成后按清单验收记录 |
-| ACCEPT-002 | 页面状态覆盖：正常/部分受影响/暂不可监测/正式/试算/在办/已办结/数据更新待复核/无相关事项 | `05_prototype_acceptance_checklist_v0.2.md` §6 | 全局 | 各轮次 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 现有 Mock 状态覆盖已具备，逐页验收时确认 |
-| ACCEPT-003 | 返回保留来源与筛选上下文 | 总控稿 §9.7 | 全局 | 各轮次 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有 `ContextBackLink` 可复用 |
-| ACCEPT-004 | 优先使用抽屉，仅场景/结果/线索/主体用独立详情页 | 总控稿 §9.8 | 全局 | 各轮次 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有 `DetailDrawer` 可复用 |
+| ACCEPT-001 | 核心任务路径可独立完成且状态不被误解 | `05_prototype_acceptance_checklist_v0.2.md` §5 | 各业务路径 | 各轮次 | 已验证 | 6 条核心任务路径 | `scripts/verify-round2-browser.cjs` | 浏览器：6 条核心任务全部 PASS | 第二轮：查看监测发现/推进优先线索/查重点主体/查场景运行问题/查试算结果/查预警处置 6 条路径浏览器验收通过 |
+| ACCEPT-002 | 页面状态覆盖：正常/部分受影响/暂不可监测/正式/试算/在办/已办结/数据更新待复核/无相关事项 | `05_prototype_acceptance_checklist_v0.2.md` §6 | 全局 | 各轮次 | 已验证 | 7 个页面覆盖上述状态；`getScenarioDirectoryRows` 运行状态、`applyFormalResultView`/`applyTrialResultView`、`getActiveClueViewCounts` | `src/test/round-2-daily-entries.test.ts` | 浏览器：暂不可监测场景显示"本期正式结果尚未形成" | 第二轮已覆盖 7 个日常入口页面状态 |
+| ACCEPT-003 | 返回保留来源与筛选上下文 | 总控稿 §9.7 | 全局 | 各轮次 | 已验证 | `detailHrefWithContext` + `ContextBackLink` backParams；`backTab` 保留来源列表页签 | `src/test/round-2-daily-entries.test.ts`「URL 参数与跳转上下文」 | 浏览器 task2/task6：返回上下文保留 | 第二轮：详情页返回保留来源与筛选 |
+| ACCEPT-004 | 优先使用抽屉，仅场景/结果/线索/主体用独立详情页 | 总控稿 §9.8 | 全局 | 各轮次 | 已验证 | 4 个核心详情页独立路由；规则/数据问题/资料使用抽屉 | 现有 `DetailDrawer` | 待第三轮补充 | 当前实现判断：已具备 |
