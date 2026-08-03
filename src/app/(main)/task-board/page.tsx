@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ArrowRight, ClipboardList, ShieldAlert } from 'lucide-react'
+import { ArrowRight, ClipboardList } from 'lucide-react'
 import {
   getTaskBoardStats,
   getPriorityTaskItems,
@@ -10,8 +10,13 @@ import {
   getReverifyClueCount,
   getCluePriorityReason,
   getWarningItems,
+  getSceneHandlingDistribution,
+  getEntityHandlingDistribution,
+  getRecentHandlingProgress,
 } from '@/mocks'
 import { PageBreadcrumb } from '@/components/common/PageBreadcrumb'
+import { StatusBanner } from '@/components/common/StatusBanner'
+import { CompactStatCard } from '@/components/common/CompactStatCard'
 
 const stageColors: Record<string, string> = {
   待核实: 'bg-blue-100 text-blue-800',
@@ -28,31 +33,38 @@ export default function TaskBoardPage() {
   const priorityItems = getPriorityTaskItems(5)
   const stageDistribution = getStageDistribution()
   const warningItems = getWarningItems()
+  const sceneDistribution = getSceneHandlingDistribution()
+  const entityDistribution = getEntityHandlingDistribution()
+  const recentProgress = getRecentHandlingProgress()
 
-  let banner: { text: string; href: string; linkText: string }
+  let banner: { text: string; href: string; linkText: string; tone: 'ok' | 'warning' | 'danger' | 'info' }
   if (deadline.overdue > 0) {
     banner = {
-      text: `当前有${deadline.overdue}条线索已经超期，需优先推进相关办理。`,
+      text: `当前有${deadline.overdue}条线索已经超期，分别处于不同办理阶段，需优先推进。`,
       href: '/clues?tab=active&deadlineStatus=已超期',
       linkText: '查看超期线索',
+      tone: 'danger',
     }
   } else if (deadline.nearing > 0) {
     banner = {
       text: `当前有${deadline.nearing}条线索即将到期，请优先推进事实核实和待认定事项。`,
       href: '/clues?tab=active&deadlineStatus=临期',
       linkText: '查看临期线索',
+      tone: 'warning',
     }
   } else if (reverifyCount > 0) {
     banner = {
       text: `${reverifyCount}条在办线索因来源数据更新需要重新核实。`,
       href: '/clues?tab=active',
       linkText: '查看待复核事项',
+      tone: 'warning',
     }
   } else {
     banner = {
       text: `当前办理总体正常，${stats.inProgressCount}条线索在办，无超期事项。`,
       href: '/clues?tab=active',
       linkText: '查看全部在办线索',
+      tone: 'ok',
     }
   }
 
@@ -63,7 +75,7 @@ export default function TaskBoardPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-gray-900">业务办理看板</h1>
-          <p className="text-sm text-gray-500 mt-0.5">汇总异常行为线索从核实、认定到处置的总体办理情况</p>
+          <p className="text-sm text-gray-500 mt-0.5">汇总异常行为线索从核实、认定到处置的总体办理情况，找到需要优先推进的事项</p>
         </div>
         <Link
           href="/clues?tab=active"
@@ -75,35 +87,37 @@ export default function TaskBoardPage() {
       </div>
 
       {/* 当前办理状态 */}
-      <div className={`rounded-lg px-4 py-2.5 text-sm flex items-center gap-2 ${deadline.overdue > 0 ? 'bg-red-50 border border-red-200 text-red-800' : 'bg-blue-50 border border-blue-200 text-blue-800'}`}>
-        <span>{banner.text}</span>
-        <Link href={banner.href} className="underline ml-auto shrink-0">{banner.linkText} →</Link>
-      </div>
+      <StatusBanner text={banner.text} tone={banner.tone} href={banner.href} linkText={banner.linkText} />
 
       {/* 四个核心数字 */}
       <div className="grid grid-cols-4 gap-4">
-        <StatLinkCard
+        <CompactStatCard
           label="当前在办线索"
           value={`${stats.inProgressCount}条`}
           subtitle={`待核实${stats.pendingVerifyCount}｜核实中${stats.inVerificationCount}｜其他阶段${otherStageText(stats)}`}
-          href="/clues?tab=active"
+          href="/clues"
+          query="?tab=active"
         />
-        <StatLinkCard
+        <CompactStatCard
           label="事实核实"
           value={`${stats.verifyingCount}条`}
           subtitle={`待核实${stats.pendingVerifyCount}｜核实中${stats.inVerificationCount}`}
-          href="/clues?tab=active"
+          href="/clues"
+          query="?tab=active"
         />
-        <StatLinkCard
+        <CompactStatCard
           label="待认定"
           value={`${stats.pendingRecognitionCount}条`}
           subtitle="已完成主要事实核实，等待形成认定意见"
-          href="/clues?tab=active&clueStage=待认定"
+          tone="orange"
+          href="/clues"
+          query="?tab=active&clueStage=待认定"
         />
-        <StatLinkCard
+        <CompactStatCard
           label="预警与处置"
           value={`${stats.warningDisposalCount}条`}
           subtitle={`已认定待处置${stats.pendingDisposalCount}条｜处置中${stats.inDisposalCount}条`}
+          tone="purple"
           href="/warning-disposition"
         />
       </div>
@@ -155,7 +169,7 @@ export default function TaskBoardPage() {
       <div className="grid grid-cols-3 gap-5">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">办理阶段分布</CardTitle>
+            <CardTitle className="text-base">办理阶段概况</CardTitle>
             <p className="text-xs text-gray-500">在办存量，按办理阶段</p>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -172,6 +186,9 @@ export default function TaskBoardPage() {
                 <span className="w-8 text-right text-gray-700">{s.count}条</span>
               </div>
             ))}
+            <p className="text-[10px] text-gray-400 pt-1">
+              当前在办事项主要集中在{stageDistribution[0]?.stage ?? '—'}阶段，该分布只反映办理阶段，不代表认定转化率。
+            </p>
           </CardContent>
         </Card>
 
@@ -202,9 +219,7 @@ export default function TaskBoardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">预警与处置概况</CardTitle>
-            <Link href="/warning-disposition" className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
-              <ShieldAlert className="h-3 w-3" /> 查看预警处置
-            </Link>
+            <Link href="/warning-disposition" className="text-xs text-blue-600 hover:underline">查看预警处置 →</Link>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="flex items-center justify-between border rounded p-2">
@@ -227,27 +242,72 @@ export default function TaskBoardPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
-  )
-}
 
-function StatLinkCard({
-  label,
-  value,
-  subtitle,
-  href,
-}: {
-  label: string
-  value: string
-  subtitle: string
-  href: string
-}) {
-  return (
-    <Link href={href} className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-sm transition-shadow block">
-      <div className="text-xs text-gray-500">{label}</div>
-      <div className="text-2xl font-bold text-gray-900 mt-1">{value}</div>
-      <div className="text-[10px] text-gray-400 mt-1">{subtitle}</div>
-    </Link>
+      {/* 场景办理分布 + 主体办理分布 */}
+      <div className="grid grid-cols-2 gap-5">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">场景办理分布</CardTitle>
+            <Link href="/clues?tab=active" className="text-xs text-blue-600 hover:underline">查看全部线索 →</Link>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {sceneDistribution.length === 0 && <p className="text-sm text-gray-400">当前无在办线索。</p>}
+            {sceneDistribution.map(s => (
+              <Link key={s.scenarioId} href={`/clues?tab=active&scenarioId=${s.scenarioId}`} className="block border rounded p-2 hover:bg-gray-50">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-gray-800">{s.scenarioId}</span>
+                  <span className="text-gray-500">在办{s.activeCount}条</span>
+                </div>
+                <div className="text-[10px] text-gray-400 mt-0.5">
+                  {s.scenarioName}｜当前主要阶段：{s.primaryStage}
+                  {s.overdueCount > 0 && <span className="text-red-600">｜超期{s.overdueCount}</span>}
+                  {s.severeCount > 0 && <span className="text-red-600">｜严重预警{s.severeCount}</span>}
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">涉及主体办理情况</CardTitle>
+            <Link href="/market-entities?tab=focus" className="text-xs text-blue-600 hover:underline">查看重点主体监测 →</Link>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {entityDistribution.length === 0 && <p className="text-sm text-gray-400">当前无需要突出展示的涉及主体。</p>}
+            {entityDistribution.map(e => (
+              <Link key={e.entityId} href={`/market-entities/${e.entityId}?from=task-board`} className="block border rounded p-2 hover:bg-gray-50">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-gray-800">{e.entityName}</span>
+                  <span className="text-gray-500">在办{e.activeCount}条</span>
+                </div>
+                <div className="text-[10px] text-gray-400 mt-0.5">
+                  涉及{e.scenarioCount}个场景｜期限：{e.deadlineNote}｜预警：{e.warningNote}
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 最近办理进展 */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="text-base">最近办理进展</CardTitle>
+          <Link href="/clues?tab=active" className="text-xs text-blue-600 hover:underline">查看全部线索进展 →</Link>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {recentProgress.length === 0 && <p className="text-sm text-gray-400 py-2">暂无办理进展记录。</p>}
+          {recentProgress.map((p, i) => (
+            <Link key={`${p.clueId}-${i}`} href={`/clues/${p.clueId}?from=task-board`} className="flex items-center gap-3 py-2 first:pt-0 hover:bg-gray-50">
+              <span className="text-[10px] text-gray-400 shrink-0 w-20">{p.time}</span>
+              <span className="font-mono text-[10px] text-gray-500 shrink-0">{p.clueId}</span>
+              <span className="text-xs text-gray-600">{p.text}</span>
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

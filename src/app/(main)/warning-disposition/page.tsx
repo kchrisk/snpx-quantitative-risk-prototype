@@ -14,8 +14,13 @@ import {
   getDisposalItems,
   getCompletedDisposalItems,
   getTempProtectionClues,
+  getWarningFocusItems,
+  getRecentDisposalProgress,
+  getWarningFocusReason,
 } from '@/mocks'
 import { PageBreadcrumb } from '@/components/common/PageBreadcrumb'
+import { StatusBanner } from '@/components/common/StatusBanner'
+import { CompactStatCard } from '@/components/common/CompactStatCard'
 import { RecognitionBadge } from '@/components/knowledge/knowledge-tabs'
 import type { AbnormalBehaviorClue } from '@/domains/types'
 
@@ -48,6 +53,61 @@ const disposalStatusColors: Record<string, string> = {
   已完成: 'bg-green-100 text-green-800',
 }
 
+const WARNING_VIEWS = [
+  { value: 'all', label: '全部预警' },
+  { value: 'general', label: '一般预警' },
+  { value: 'severe', label: '严重预警' },
+  { value: 'verifying', label: '核实中' },
+  { value: 'pending-recognition', label: '待认定' },
+  { value: 'nearing', label: '临期' },
+  { value: 'overdue', label: '超期' },
+]
+
+const DISPOSAL_VIEWS = [
+  { value: 'all', label: '全部处置' },
+  { value: 'draft', label: '待制定措施' },
+  { value: 'pending-execute', label: '待执行' },
+  { value: 'executing', label: '执行中' },
+  { value: 'verifying', label: '待验证' },
+  { value: 'overdue', label: '已超期' },
+]
+
+function applyWarningView(list: AbnormalBehaviorClue[], view: string): AbnormalBehaviorClue[] {
+  switch (view) {
+    case 'general':
+      return list.filter(c => c.monitoringLevel === '一般')
+    case 'severe':
+      return list.filter(c => c.monitoringLevel === '严重')
+    case 'verifying':
+      return list.filter(c => c.stage === '核实中')
+    case 'pending-recognition':
+      return list.filter(c => c.stage === '待认定')
+    case 'nearing':
+      return list.filter(c => c.deadlineStatus === '临期')
+    case 'overdue':
+      return list.filter(c => c.deadlineStatus === '已超期')
+    default:
+      return list
+  }
+}
+
+function applyDisposalView(list: AbnormalBehaviorClue[], view: string): AbnormalBehaviorClue[] {
+  switch (view) {
+    case 'draft':
+      return list.filter(c => c.disposal?.status === '待制定' || c.stage === '已认定待处置')
+    case 'pending-execute':
+      return list.filter(c => c.disposal?.status === '待执行')
+    case 'executing':
+      return list.filter(c => c.disposal?.status === '执行中' || c.stage === '处置中')
+    case 'verifying':
+      return list.filter(c => c.disposal?.status === '待验证')
+    case 'overdue':
+      return list.filter(c => c.deadlineStatus === '已超期')
+    default:
+      return list
+  }
+}
+
 /** 预警处置 → 线索详情定位区域 */
 function sectionForClue(c: Pick<AbnormalBehaviorClue, 'stage'>): string | undefined {
   if (c.stage === '待认定') return 'recognition'
@@ -69,6 +129,7 @@ function WarningDispositionView() {
   const tabSlug: TabSlug = TABS.some(t => t.slug === params.tab)
     ? (params.tab as TabSlug)
     : 'warnings'
+  const view = (params.view ?? 'all') as string
 
   const setParam = useCallback(
     (key: string, value?: string | null) => {
@@ -82,39 +143,39 @@ function WarningDispositionView() {
   const disposalItems = getDisposalItems()
   const completedItems = getCompletedDisposalItems()
   const tempProtectionClues = getTempProtectionClues()
+  const focusItems = getWarningFocusItems(5)
+  const recentProgress = getRecentDisposalProgress()
+
+  const filteredWarnings = useMemo(() => applyWarningView(warningItems, view), [warningItems, view])
+  const filteredDisposals = useMemo(() => applyDisposalView(disposalItems, view), [disposalItems, view])
 
   const overdueWarning = warningItems.filter(c => c.deadlineStatus === '已超期').length
   const overdueDisposal = disposalItems.filter(c => c.deadlineStatus === '已超期').length
 
-  let banner: { text: string; tone: 'red' | 'yellow' | 'blue' }
+  let banner: { text: string; tone: 'danger' | 'warning' | 'info' }
   if (stats.severeCount > 0) {
     banner = {
-      text: `当前有${stats.severeCount}条严重预警线索正在办理，尚未形成异常行为认定。`,
-      tone: 'red',
+      text: `当前有${stats.severeCount}条严重预警线索正在核实，尚未形成异常行为认定。`,
+      tone: 'danger',
     }
   } else if (overdueWarning + overdueDisposal > 0) {
     banner = {
       text: `当前有${overdueWarning + overdueDisposal}项预警或处置事项已经超期。`,
-      tone: 'red',
+      tone: 'danger',
     }
   } else if (stats.pendingDisposalCount > 0) {
     banner = {
       text: `当前有${stats.pendingDisposalCount}条线索已认定为异常行为，尚未登记处置措施。`,
-      tone: 'yellow',
+      tone: 'warning',
     }
   } else {
     banner = {
       text: '当前预警和处置事项均在正常办理期限内。',
-      tone: 'blue',
+      tone: 'info',
     }
   }
 
-  const bannerTone =
-    banner.tone === 'red'
-      ? 'bg-red-50 border-red-200 text-red-800'
-      : banner.tone === 'yellow'
-        ? 'bg-yellow-50 border-yellow-200 text-yellow-800'
-        : 'bg-blue-50 border-blue-200 text-blue-800'
+  const viewButtons = tabSlug === 'warnings' ? WARNING_VIEWS : DISPOSAL_VIEWS
 
   return (
     <div className="space-y-5">
@@ -125,56 +186,119 @@ function WarningDispositionView() {
         <p className="text-sm text-gray-500 mt-0.5">查看正式预警线索和分类处置执行情况</p>
       </div>
 
-      <div className={`rounded-lg px-4 py-2.5 text-sm ${bannerTone}`}>
-        {banner.text}
-      </div>
+      <StatusBanner text={banner.text} tone={banner.tone} />
 
       {/* 四个核心数字 */}
       <div className="grid grid-cols-4 gap-4">
-        <StatCard
+        <CompactStatCard
           label="在办预警事项"
           value={`${stats.activeWarningCount}条`}
           subtitle={`一般${stats.generalCount}｜严重${stats.severeCount}。仅统计正式规则设置一般或严重等级的线索。`}
-          onClick={() => setParam('tab', 'warnings')}
+          href="/warning-disposition"
+          query="?tab=warnings"
         />
-        <StatCard
+        <CompactStatCard
           label="严重预警"
           value={`${stats.severeCount}条`}
           subtitle="严重等级不等于已经认定异常行为。"
-          onClick={() => setParam('tab', 'warnings')}
+          tone="red"
+          href="/warning-disposition"
+          query="?tab=warnings&view=severe"
         />
-        <StatCard
+        <CompactStatCard
           label="待处置"
           value={`${stats.pendingDisposalCount}条`}
           subtitle="已认定，尚未登记正式处置措施。"
-          onClick={() => setParam('tab', 'disposals')}
+          tone="orange"
+          href="/warning-disposition"
+          query="?tab=disposals&view=draft"
         />
-        <StatCard
+        <CompactStatCard
           label="处置执行"
           value={`${stats.inDisposalCount}条`}
           subtitle="处置执行中的事项。"
-          onClick={() => setParam('tab', 'disposals')}
+          tone="purple"
+          href="/warning-disposition"
+          query="?tab=disposals&view=executing"
         />
       </div>
+
+      {/* 重点预警与处置事项 */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">重点预警与处置事项</CardTitle>
+          <p className="text-xs text-gray-500">排序：严重预警 → 处置超期 → 已认定待处置 → 临时保护待复核 → 整改待验证 → 数据更新待复核 → 其他事项</p>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {focusItems.length === 0 && (
+            <p className="text-sm text-gray-400 py-4">当前无重点预警或处置事项。</p>
+          )}
+          {focusItems.map(c => (
+            <Link key={c.id} href={detailHref(c, tabSlug)} className="block border rounded-lg p-3 hover:bg-gray-50">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium text-gray-900">
+                  <span className="font-mono text-xs text-gray-500 mr-2">{c.id}</span>
+                  {c.factSummary}
+                </span>
+                <Badge className={`text-[10px] shrink-0 ${levelColors[c.monitoringLevel] ?? 'bg-gray-100 text-gray-600'}`}>
+                  {c.monitoringLevel}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-2 mt-1.5 text-[10px] text-gray-500 flex-wrap">
+                <span>主体：{c.entityName}</span>
+                <span>|</span>
+                <span>场景：{c.scenarioName}</span>
+                <span>|</span>
+                <span>办理阶段：{c.stage}</span>
+                <span>|</span>
+                <span>认定：{c.recognitionResult}</span>
+              </div>
+              <div className="text-[10px] text-orange-600 mt-1 font-medium">重点原因：{getWarningFocusReason(c)}</div>
+              <div className="text-[10px] text-gray-400 mt-0.5">{c.latestProgress}</div>
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* 页签 */}
       <div className="flex gap-0 border-b text-sm flex-wrap">
         {TABS.map(t => (
           <button
             key={t.slug}
-            onClick={() => setParam('tab', t.slug)}
+            onClick={() => {
+              const next = new URLSearchParams(searchParams)
+              next.set('tab', t.slug)
+              next.delete('view')
+              router.replace(`/warning-disposition?${next.toString()}`, { scroll: false })
+            }}
             className={`px-4 py-2 border-b-2 ${tabSlug === t.slug ? 'border-blue-600 text-blue-600 font-medium' : 'border-transparent text-gray-500'}`}
           >
             {t.label}
           </button>
         ))}
+        <div className="ml-auto flex items-center gap-2 text-xs text-gray-500">
+          <Link href="/clues?tab=active" className="text-blue-600 hover:underline">查看全部线索 →</Link>
+        </div>
+      </div>
+
+      {/* 常用视图 */}
+      <div className="flex items-center gap-1.5 flex-wrap text-xs">
+        {viewButtons.map(v => (
+          <button
+            key={v.value}
+            onClick={() => setParam('view', v.value)}
+            className={`rounded-full px-3 py-1 border ${view === v.value ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
+          >
+            {v.label}
+          </button>
+        ))}
       </div>
 
       {tabSlug === 'warnings' && (
-        <WarningsTab items={warningItems} onDrill={c => router.push(detailHref(c, tabSlug))} />
+        <WarningsTab items={filteredWarnings} onDrill={c => router.push(detailHref(c, tabSlug))} />
       )}
       {tabSlug === 'disposals' && (
-        <DisposalsTab items={disposalItems} onDrill={c => router.push(detailHref(c, tabSlug))} />
+        <DisposalsTab items={filteredDisposals} onDrill={c => router.push(detailHref(c, tabSlug))} />
       )}
       {tabSlug === 'completed' && (
         <CompletedTab items={completedItems} onDrill={c => router.push(detailHref(c, tabSlug))} />
@@ -218,30 +342,27 @@ function WarningDispositionView() {
         </Card>
       )}
 
+      {/* 最近处置进展 */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">最近处置进展</CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {recentProgress.length === 0 && <p className="text-sm text-gray-400 py-2">暂无处置进展记录。</p>}
+          {recentProgress.map((p, i) => (
+            <Link key={`${p.clueId}-${i}`} href={`/clues/${p.clueId}?from=warning-disposition`} className="flex items-center gap-3 py-2 first:pt-0 hover:bg-gray-50">
+              <span className="text-[10px] text-gray-400 shrink-0 w-20">{p.time}</span>
+              <span className="font-mono text-[10px] text-gray-500 shrink-0">{p.clueId}</span>
+              <span className="text-xs text-gray-600">{p.text}</span>
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
+
       <p className="text-[10px] text-gray-400">
-        预警处置只展示具有正式一般/严重预警等级或已进入正式分类处置的异常行为线索，不建立独立预警对象。
+        预警处置只展示具有正式一般/严重预警等级或已进入正式分类处置的异常行为线索，不建立独立预警对象；所有事项引用原线索编号。
       </p>
     </div>
-  )
-}
-
-function StatCard({
-  label,
-  value,
-  subtitle,
-  onClick,
-}: {
-  label: string
-  value: string
-  subtitle: string
-  onClick: () => void
-}) {
-  return (
-    <button onClick={onClick} className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-sm transition-shadow text-left">
-      <div className="text-xs text-gray-500">{label}</div>
-      <div className="text-2xl font-bold text-gray-900 mt-1">{value}</div>
-      <div className="text-[10px] text-gray-400 mt-1">{subtitle}</div>
-    </button>
   )
 }
 
@@ -369,7 +490,7 @@ function CompletedTab({ items, onDrill }: { items: AbnormalBehaviorClue[]; onDri
       <CardContent>
         {items.length === 0 && (
           <div className="py-10 text-center text-sm text-gray-400">
-            当前没有已办结并完成分类处置的记录。
+            当前没有已办结并完成分类处置的记录。不认定异常的已办结线索请在线索工作台查询。
           </div>
         )}
         {items.length > 0 && (

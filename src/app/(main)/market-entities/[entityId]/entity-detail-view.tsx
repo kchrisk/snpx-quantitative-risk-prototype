@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ContextBackLink } from '@/components/common/ContextBackLink'
-import { parseListParams, updateParam } from '@/lib/search-params'
+import { parseListParams, updateParam, type ListParams } from '@/lib/search-params'
 import { TIME_RANGES, type TimeRange } from '@/config/filter-options'
 import type { EntityRelationStatus } from '@/domains/types'
 import {
@@ -104,6 +104,24 @@ export function EntityDetailView() {
   const range: TimeRange = (params.timeRange as TimeRange) ?? '近7天'
   const tab = (params.tab as EntityTab | undefined) ?? 'overview'
 
+  // 返回上下文：从不同来源进入时返回对应页面并保留来源列表状态
+  const backHref =
+    params.from === 'clues' ? '/clues'
+    : params.from === 'task-board' ? '/task-board'
+    : params.from === 'monitoring-results' ? '/monitoring-results'
+    : '/market-entities'
+  const backSource =
+    params.from === 'clues' ? '线索工作台'
+    : params.from === 'task-board' ? '业务办理看板'
+    : params.from === 'monitoring-results' ? '风险监测结果'
+    : '重点主体监测'
+  // 来源列表的页签（重点主体监测 tab=focus/all）与详情页自身页签（overview/…）分开放置
+  const backParams: Partial<ListParams> = {
+    ...params,
+    tab: (params.backTab ?? params.tab) as ListParams['tab'],
+    backTab: undefined,
+  }
+
   const setParam = useMemo(
     () => (key: string, value?: string | null) => {
       router.replace(`/market-entities/${entityId}${updateParam(searchParams, key, value)}`, { scroll: false })
@@ -120,7 +138,7 @@ export function EntityDetailView() {
   if (!entity || !profile || !derived) {
     return (
       <div className="space-y-5">
-        <ContextBackLink href="/market-entities" source="市场主体画像" />
+        <ContextBackLink href={backHref} source={backSource} backParams={backParams} />
         <p className="text-sm text-gray-500 py-10 text-center">未找到该市场主体（{entityId}）。</p>
       </div>
     )
@@ -129,7 +147,7 @@ export function EntityDetailView() {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2 text-xs text-gray-400">
-        <ContextBackLink href="/market-entities" source="市场主体画像" />
+        <ContextBackLink href={backHref} source={backSource} backParams={backParams} />
         <span>›</span>
         <span className="text-gray-600">{entity.name}</span>
       </div>
