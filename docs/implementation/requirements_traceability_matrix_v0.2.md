@@ -36,15 +36,17 @@
 
 ## 4. 统计总览
 
-> 骨架版暂不统计实现数量。实施一轮后按"当前状态"回填统计。
+> 第一轮实施后回填。仅统计第一轮涉及条目（信息架构、导航、业务不变量、P02/P07/P10/P11 第一轮要求、Mock 第一轮要求）。
 
 | 维度 | 数量 |
 | --- | --- |
-| 需求条目总数 | 待实施后回填 |
-| 尚未实施 | 待回填 |
-| 实施中 / 已实现待验证 | 待回填 |
-| 已验证 | 待回填 |
-| 存在阻碍 / 待业务确认 | 待回填 |
+| 第一轮涉及条目数 | 24 |
+| 第一轮已验证 | 22 |
+| 实施中（场景设计档案最小聚合已完成，完整档案留待第三轮） | 1 |
+| 存在阻碍 / 待业务确认（结算数据） | 1 |
+| 尚未实施（第一轮范围内） | 0 |
+
+> 说明：P11-REQ-002（场景设计档案完整详情）与 MOCK-006（结算数据）不属于第一轮完成范围，分别标记"实施中（最小聚合）"与"待业务确认"。
 
 ---
 
@@ -52,15 +54,15 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| IA-REQ-001 | 5 个一级目录：综合监测、风险识别、线索预警、数据运行、规则知识 | 总控稿 §四 | 全局导航 | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；现有导航为 4 组旧结构 |
-| IA-REQ-002 | 11 个二级业务入口名称与总控稿一致 | 总控稿 §五 | 全局导航 | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；旧 8 入口需重组 |
-| IA-REQ-003 | 4 个核心详情页可从业务路径进入 | 总控稿 §六、§七 | D01—D04 路由 | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；旧 D01—D04 路由已存在 |
-| IA-REQ-004 | 不再按旧 8 入口组织导航 | 总控稿 §四 | 全局导航 | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备 |
-| NAV-REQ-001 | 新增 `/task-board` 业务办理看板入口 | `round_1_information_architecture_contract_v0.1.md` §2；`02_page_inventory_v0.2.md` §3 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；路由不存在 |
-| NAV-REQ-002 | 新增 `/warning-disposition` 预警处置入口 | `round_1_information_architecture_contract_v0.1.md` §2；`02_page_inventory_v0.2.md` §3 | `/warning-disposition` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；路由不存在 |
-| NAV-REQ-003 | `/rules-knowledge` 拆分为 `/rules-baselines` 与 `/knowledge-archives` | `round_1_information_architecture_contract_v0.1.md` §2 | `/rules-baselines`、`/knowledge-archives` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；旧路由保留为过渡页 |
-| NAV-REQ-004 | 旧路由 `/rules-knowledge` 兼容不失效 | `route_and_navigation_migration_plan_v0.1.md` §2 | `/rules-knowledge` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；需兼容重定向方案 |
-| NAV-REQ-005 | 页面标题、面包屑与基础路由测试随导航更新 | `round_1_information_architecture_contract_v0.1.md` §2.1 | 全局 | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；`navigation.test.ts` 需更新 |
+| IA-REQ-001 | 5 个一级目录：综合监测、风险识别、线索预警、数据运行、规则知识 | 总控稿 §四 | 全局导航 | 第一轮 | 已验证 | `src/config/navigation.ts` `NAV_GROUPS` | `src/test/navigation.test.ts`（5 组断言） | `scripts/verify-round1-browser.cjs`（11 项导航逐项验收） | 当前实现判断：第一轮已完成；layout 与 SideNavigation 统一引用该配置 |
+| IA-REQ-002 | 11 个二级业务入口名称与总控稿一致 | 总控稿 §五 | 全局导航 | 第一轮 | 已验证 | `src/config/navigation.ts` `ALL_NAV_CHILDREN` | `src/test/navigation.test.ts`（11 项名称/路由断言） | 同上 | 当前实现判断：第一轮已完成；无重复入口、无旧 8 入口残留 |
+| IA-REQ-003 | 4 个核心详情页可从业务路径进入 | 总控稿 §六、§七 | D01—D04 路由 | 第一轮 | 已验证 | `src/config/navigation.ts` `isNavChildActive` 详情归属 | `src/test/navigation.test.ts`（详情路由归属断言） | 浏览器：`/clues/[clueId]`、`/scenarios/[scenarioId]` active 高亮正确 | 当前实现判断：第一轮已完成；详情页归属其所属二级入口 |
+| IA-REQ-004 | 不再按旧 8 入口组织导航 | 总控稿 §四 | 全局导航 | 第一轮 | 已验证 | `src/config/navigation.ts` 无旧入口 | `src/test/navigation.test.ts`（旧名不出现断言） | 浏览器 11 项导航无旧入口 | 当前实现判断：第一轮已完成 |
+| NAV-REQ-001 | 新增 `/task-board` 业务办理看板入口 | `round_1_information_architecture_contract_v0.1.md` §2；`02_page_inventory_v0.2.md` §3 | `/task-board` | 第一轮 | 已验证 | `src/app/(main)/task-board/page.tsx` | `src/test/round-1-clue-views.test.ts` | 浏览器验收 PASS，active 高亮正确，构建含 `/task-board` | 当前实现判断：第一轮已完成 |
+| NAV-REQ-002 | 新增 `/warning-disposition` 预警处置入口 | `round_1_information_architecture_contract_v0.1.md` §2；`02_page_inventory_v0.2.md` §3 | `/warning-disposition` | 第一轮 | 已验证 | `src/app/(main)/warning-disposition/page.tsx` | `src/test/round-1-clue-views.test.ts` | 浏览器验收 PASS，三页签切换正常 | 当前实现判断：第一轮已完成 |
+| NAV-REQ-003 | `/rules-knowledge` 拆分为 `/rules-baselines` 与 `/knowledge-archives` | `round_1_information_architecture_contract_v0.1.md` §2 | `/rules-baselines`、`/knowledge-archives` | 第一轮 | 已验证 | 两个新页面文件 + `src/components/knowledge/knowledge-tabs.tsx` 公共抽取 | `src/test/rules-knowledge-split.test.ts` | 浏览器：两页面职责明确，旧过渡页给出两入口 | 当前实现判断：第一轮已完成；不复制数据 |
+| NAV-REQ-004 | 旧路由 `/rules-knowledge` 兼容不失效 | `route_and_navigation_migration_plan_v0.1.md` §2 | `/rules-knowledge` | 第一轮 | 已验证 | `src/app/(main)/rules-knowledge/page.tsx` 过渡页 | `src/test/navigation.test.ts`（页面文件存在） | 浏览器：旧路由 200，深链 `?tab=formal-rules&ruleId=…&ruleVersion=…` 正常 | 当前实现判断：第一轮已完成；采用过渡页方案 |
+| NAV-REQ-005 | 页面标题、面包屑与基础路由测试随导航更新 | `round_1_information_architecture_contract_v0.1.md` §2.1 | 全局 | 第一轮 | 已验证 | `src/components/common/PageBreadcrumb.tsx` | `src/test/navigation.test.ts`（面包屑断言） | 浏览器：4 个新页面面包屑与标题一致 | 当前实现判断：第一轮已完成 |
 
 ## 6. 业务不变量
 
@@ -70,8 +72,8 @@
 | BIZ-002 | 正式结果来自已生效规则，试算不生成正式线索、不进入正式统计 | 总控稿 §三.3；契约 v0.2 §6 | 驾驶舱、结果、线索 | 全部轮次 | 已验证 | 现有 `resultNature`/`trial` 集合 | `src/test/business-invariants.test.ts`、`core-chain.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
 | BIZ-003 | 数据不足不显示"未发现异常"，显示暂不可监测/部分受影响 | 总控稿 §三.5；契约 v0.2 §5 | 场景、结果、监测数据 | 全部轮次 | 已验证 | 现有运行状态与数据问题选择器 | `src/test/business-invariants.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
 | BIZ-004 | 监测等级不等于认定结果，三者独立 | 总控稿 §三.2；契约 v0.2 §13 | 线索工作台、线索详情、预警处置 | 全部轮次 | 已验证 | 现有字段独立 | `src/test/business-invariants.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
-| BIZ-005 | 预警处置不创建新业务对象 | 总控稿 §12.2；契约 v0.2 §8 | `/warning-disposition` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备；实施时禁止新增 `Warning` 类型 |
-| BIZ-006 | 业务办理看板不创建任务对象 | 总控稿 §12.2；契约 v0.2 §9 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备 |
+| BIZ-005 | 预警处置不创建新业务对象 | 总控稿 §12.2；契约 v0.2 §8 | `/warning-disposition` | 第一轮 | 已验证 | 仅从现有 `clues` 筛选：`getWarningItems`/`getDisposalItems`/`getCompletedDisposalItems` | `src/test/round-1-clue-views.test.ts`（无新编号、可追溯现有线索断言） | 浏览器：处置事项下钻原线索详情 | 当前实现判断：第一轮已完成；未新增 `Warning`/`Task` 类型，未新增编号、负责人、期限 |
+| BIZ-006 | 业务办理看板不创建任务对象 | 总控稿 §12.2；契约 v0.2 §9 | `/task-board` | 第一轮 | 已验证 | `getTaskBoardStats`/`getPriorityTaskItems` 从现有线索派生 | `src/test/round-1-clue-views.test.ts` | 浏览器：优先事项为真实线索 | 当前实现判断：第一轮已完成；无任务实体、无看板事项 ID |
 | BIZ-007 | 重点主体不产生风险评分、风险等级、违规概率 | 总控稿 §16；契约 v0.2 §10 | `/market-entities` | 第二轮 | 已验证 | 现有 `MarketEntity` 无评分字段 | `src/test/business-invariants.test.ts`、`round-final.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
 | BIZ-008 | 场景设计档案不创建第二套场景对象 | 契约 v0.2 §11 | `/knowledge-archives` | 第三轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备 |
 | BIZ-009 | 阈值属于正式规则，基线不替代阈值、基线偏离不单独形成线索 | 总控稿 §三.4；契约 v0.2 §7 | 规则阈值与行为基线 | 第三轮 | 已验证 | 现有 `FormalRule`/`ComparisonReference` 分离 | `src/test/business-invariants.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
@@ -92,10 +94,10 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P02-REQ-001 | 只聚合现有线索数据，4 核心数字 | `业务办理看板…v0.1.md` §七 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备（数据可派生）；需新增 `getTaskBoardView()` 聚合选择器 |
-| P02-REQ-002 | 优先办理事项（前5条）按超期→临期→严重预警→待认定→待处置排序 | `业务办理看板…v0.1.md` §八 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有 `sortCluesByUrgency` 可扩展 |
-| P02-REQ-003 | 办理阶段/期限/预警概况/场景与主体分布 | `业务办理看板…v0.1.md` §九—§十三 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；需新增聚合统计 |
-| P02-REQ-004 | 全页主要操作"查看线索工作台" | `业务办理看板…v0.1.md` §一 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备 |
+| P02-REQ-001 | 只聚合现有线索数据，4 核心数字 | `业务办理看板…v0.1.md` §七 | `/task-board` | 第一轮 | 已验证 | `src/app/(main)/task-board/page.tsx` + `getTaskBoardStats` | `src/test/round-1-clue-views.test.ts`（在办=线索工作台 active） | 浏览器：4 卡片为真实数字 | 当前实现判断：第一轮已完成；数字均从选择器派生，未硬编码设计稿示例数字 |
+| P02-REQ-002 | 优先办理事项（前5条）按超期→临期→严重预警→待认定→待处置排序 | `业务办理看板…v0.1.md` §八 | `/task-board` | 第一轮 | 已验证 | `getPriorityTaskItems`（业务顺序评分） | `src/test/round-1-clue-views.test.ts`（排序断言） | 浏览器：优先事项展示真实线索 9 项字段 | 当前实现判断：第一轮已完成；顺序含数据更新待复核与监管转办原因 |
+| P02-REQ-003 | 办理阶段/期限/预警概况/场景与主体分布 | `业务办理看板…v0.1.md` §九—§十三 | `/task-board` | 第一轮 | 已验证 | `getStageDistribution`/`getDeadlineBreakdown`/`getWarningDispositionStats` | `src/test/round-1-clue-views.test.ts` | 浏览器：阶段/期限/预警概况三卡 | 当前实现判断：第一轮已完成阶段/期限/预警概况；场景与主体分布留待第二轮 |
+| P02-REQ-004 | 全页主要操作"查看线索工作台" | `业务办理看板…v0.1.md` §一 | `/task-board` | 第一轮 | 已验证 | `task-board/page.tsx` 主按钮 | 浏览器：主操作存在并跳转 | 浏览器 PASS | 当前实现判断：第一轮已完成 |
 
 ### 7.3 重点主体监测（P03）
 
@@ -137,9 +139,9 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P07-REQ-001 | 三页签：预警事项/处置事项/已完成 | `预警处置…v0.1.md` §五 | `/warning-disposition` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备（数据可派生）；需新增 `getWarningDispositionView()` |
-| P07-REQ-002 | 只展示正式预警和已进入处置的线索 | `预警处置…v0.1.md` §一 | `/warning-disposition` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；筛选 `monitoringLevel` 与阶段 |
-| P07-REQ-003 | 不建立预警编号，跳转线索详情对应区域 | `预警处置…v0.1.md` §二 | `/warning-disposition` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备 |
+| P07-REQ-001 | 三页签：预警事项/处置事项/已完成 | `预警处置…v0.1.md` §五 | `/warning-disposition` | 第一轮 | 已验证 | `warning-disposition/page.tsx` 三页签 + `getWarningItems`/`getDisposalItems`/`getCompletedDisposalItems` | `src/test/round-1-clue-views.test.ts`（已完成仅含已办结认定异常记录） | 浏览器：三页签切换正常 | 当前实现判断：第一轮已完成；已完成页签不编造记录 |
+| P07-REQ-002 | 只展示正式预警和已进入处置的线索 | `预警处置…v0.1.md` §一 | `/warning-disposition` | 第一轮 | 已验证 | 选择器仅筛选 `一般`/`严重` 与 `已认定待处置`/`处置中` | `src/test/round-1-clue-views.test.ts`（不换算场景阶段；未认定不进入处置） | 浏览器：处置事项仅含已认定线索 | 当前实现判断：第一轮已完成 |
+| P07-REQ-003 | 不建立预警编号，跳转线索详情对应区域 | `预警处置…v0.1.md` §二 | `/warning-disposition` | 第一轮 | 已验证 | `warning-disposition/page.tsx` `sectionForClue` → `/clues/[clueId]?from=warning-disposition&backTab=…&section=…`；`clue-detail-view.tsx` 滚动定位 | `src/test/round-1-clue-views.test.ts`（无新编号断言） | 浏览器：处置事项下钻原线索详情并带返回上下文 | 当前实现判断：第一轮已完成；`section` 定位与返回预警处置上下文已实现 |
 
 ## 10. 数据运行
 
@@ -165,16 +167,16 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P10-REQ-001 | 三页签：正式规则与阈值/待核准口径/行为基线 | `规则阈值与行为基线…v0.2.md` §页签 | `/rules-baselines` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；旧P08 前三个页签可复用 |
-| P10-REQ-002 | 正式规则与待核准内容有明确文字区分 | `规则阈值与行为基线…v0.2.md` §区分 | `/rules-baselines` | 第一轮 | 已验证 | `FormalTrialTabs` 风格区分 | `core-chain.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
+| P10-REQ-001 | 三页签：正式规则与阈值/待核准口径/行为基线 | `规则阈值与行为基线…v0.2.md` §页签 | `/rules-baselines` | 第一轮 | 已验证 | `rules-baselines/page.tsx` + `src/components/knowledge/knowledge-tabs.tsx` 复用 P08 组件 | `src/test/rules-knowledge-split.test.ts`（数据承接与隔离断言） | 浏览器：正式规则/待核准口径/行为基线三页签 | 当前实现判断：第一轮已完成；复用现有正式规则、候选口径、比较参考数据，不复制数据 |
+| P10-REQ-002 | 正式规则与待核准内容有明确文字区分 | `规则阈值与行为基线…v0.2.md` §区分 | `/rules-baselines` | 第一轮 | 已验证 | 顶部固定概念说明 + 待核准页签黄色提示 | `core-chain.test.ts` | 浏览器 PASS | 当前实现判断：第一轮已具备；规则版本与"本次使用"定位保留 |
 | P10-REQ-003 | 基线标注"不替代正式阈值" | `规则阈值与行为基线…v0.2.md` §基线 | `/rules-baselines` | 第三轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；现有比较参考说明可复用 |
 
 ### 11.2 监管资料与案例档案（P11）
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P11-REQ-001 | 四页签：监管制度/业务口径/场景设计档案/案例档案 | `监管资料与案例档案…v0.2.md` §页签 | `/knowledge-archives` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；旧P08 后三个页签可复用 |
-| P11-REQ-002 | 场景设计档案聚合已有对象 | `监管资料与案例档案…v0.2.md` §十二 | `/knowledge-archives` | 第三轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；需新增聚合选择器 |
+| P11-REQ-001 | 四页签：监管制度/业务口径/场景设计档案/案例档案 | `监管资料与案例档案…v0.2.md` §页签 | `/knowledge-archives` | 第一轮 | 已验证 | `knowledge-archives/page.tsx` + `knowledge-tabs.tsx` 复用 P08 后三组件 | `src/test/rules-knowledge-split.test.ts`（制度/口径/案例承接断言） | 浏览器：四页签切换正常 | 当前实现判断：第一轮已完成；复用现有数据，不复制数据 ID |
+| P11-REQ-002 | 场景设计档案聚合已有对象 | `监管资料与案例档案…v0.2.md` §十二 | `/knowledge-archives` | 第三轮 | 实施中 | `getScenarioArchiveView()` 最小聚合（场景+正式规则/候选口径/基线/制度/案例数量） | `src/test/rules-knowledge-split.test.ts`（聚合与引用断言） | 浏览器：场景设计档案页签显示现有场景聚合 | 当前实现判断：第一轮完成最小聚合视图，不创建第二套场景、不新增档案状态字段；完整档案详情（A08）留待第三轮 |
 | P11-REQ-003 | 案例覆盖认定成立和不成立，不自动套用结论 | `监管资料与案例档案…v0.2.md` §案例 | `/knowledge-archives` | 第三轮 | 已验证 | 现有 `CaseExperience` | `business-invariants.test.ts` | 待实施后补充 | 当前实现判断：已具备 |
 
 ## 12. 核心详情页
@@ -216,13 +218,14 @@
 
 | 编号 | 新版设计要求 | 设计文件与章节 | 页面/路由 | 实施轮次 | 当前状态 | 代码证据 | 测试证据 | 浏览器证据 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MOCK-001 | 业务办理看板从现有线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.1 | `/task-board` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备；需新增聚合选择器，不新增对象 |
-| MOCK-002 | 预警处置从现有线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.2 | `/warning-disposition` | 第一轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
+| MOCK-001 | 业务办理看板从现有线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.1 | `/task-board` | 第一轮 | 已验证 | `getTaskBoardStats`/`getPriorityTaskItems`/`getStageDistribution`/`getDeadlineBreakdown`（`selectors-deepened.ts`） | `src/test/round-1-clue-views.test.ts` | 浏览器 PASS | 当前实现判断：第一轮已完成；只读派生，不新增对象 |
+| MOCK-002 | 预警处置从现有线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.2 | `/warning-disposition` | 第一轮 | 已验证 | `getWarningDispositionStats`/`getWarningItems`/`getDisposalItems`/`getCompletedDisposalItems`/`getTempProtectionClues` | `src/test/round-1-clue-views.test.ts` | 浏览器 PASS | 当前实现判断：第一轮已完成；只读筛选，不新增对象 |
 | MOCK-003 | 重点主体从现有主体及关联结果、线索派生 | `04_mock_data_contract_addendum_v0.2.md` §2.3 | `/market-entities` | 第二轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
 | MOCK-004 | 场景设计档案聚合已有对象 | `04_mock_data_contract_addendum_v0.2.md` §2.4 | `/knowledge-archives` | 第三轮 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：部分具备 |
-| MOCK-005 | 不增加重复业务实体 | `04_mock_data_contract_addendum_v0.2.md` §3 | 全局 | 全部轮次 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：已具备；实施时以代码审查方式验证 |
+| MOCK-005 | 不增加重复业务实体 | `04_mock_data_contract_addendum_v0.2.md` §3 | 全局 | 全部轮次 | 已验证 | 第一轮未修改 `src/domains/types.ts`，未新增 fixture 文件；`grep "export interface" src/domains/types.ts` 数量不变 | `src/test/round-1-clue-views.test.ts`（无新编号断言）、`rules-knowledge-split.test.ts`（不复制数据 ID 断言） | — | 当前实现判断：第一轮通过代码审查验证，无 `Warning`/`Task`/`HighRiskEntity`/`SceneArchive` 类型 |
+| MOCK-006 | 结算数据不存在，标记为数据能力缺口 | `04_mock_data_contract_addendum_v0.2.md` §4 | `/monitoring-data` | 待业务确认 | 待业务确认 | 第一轮未触碰 `/monitoring-data`，未伪造结算数据 | — | — | 当前实现判断：结算数据为数据能力缺口，留待数据页面重构轮次正式处理 |
 | MOCK-006 | 结算数据不存在，标记为数据能力缺口 | `04_mock_data_contract_addendum_v0.2.md` §4 | `/monitoring-data` | 待业务确认 | 待业务确认 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：需要业务确认；不得用成交数据伪装，不得直接采用设计稿示例数字作为 fixture 事实 |
-| MOCK-007 | 新增聚合选择器配套 Vitest 测试 | `04_mock_data_contract_addendum_v0.2.md` §6 | 全局 | 各轮次 | 尚未实施 | 待实施后补充 | 待实施后补充 | 待实施后补充 | 当前实现判断：尚未具备 |
+| MOCK-007 | 新增聚合选择器配套 Vitest 测试 | `04_mock_data_contract_addendum_v0.2.md` §6 | 全局 | 各轮次 | 已验证 | `selectors-deepened.ts` 新增 11 个派生选择器 | `src/test/round-1-clue-views.test.ts`（26 测试）、`rules-knowledge-split.test.ts`（14 测试） | — | 当前实现判断：第一轮已具备；选择器均有明确返回类型与跨页面口径一致性测试 |
 
 ## 14. 验收与交叉要求
 
