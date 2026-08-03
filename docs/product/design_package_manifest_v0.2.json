@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "0.2",
+  "name": "陕西电力市场量化交易风险智能识别与监测预警系统 - 业务导向新版产品设计包",
+  "description": "业务导向重构新版产品设计基线清单。当前页面设计以 page-specs 根层级新版总控稿与 15 份单页设计稿为唯一有效依据；归档目录仅用于历史追溯，不计入当前有效设计。",
+  "currentDesignBaseline": {
+    "masterControl": "docs/product/page-specs/陕西电力市场量化交易风险智能识别与监测预警系统.md",
+    "singlePageDrafts": [
+      "docs/product/page-specs/P01 风险监测驾驶舱｜业务导向重设计稿 v0.2.md",
+      "docs/product/page-specs/业务办理看板｜业务导向低保真设计稿 v0.1.md",
+      "docs/product/page-specs/重点主体监测｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/市场主体详情｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/风险场景目录｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/风险监测场景详情｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/风险监测结果｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/风险监测结果详情｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/线索工作台｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/异常行为线索详情｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/预警处置｜业务导向低保真设计稿 v0.1.md",
+      "docs/product/page-specs/监测数据｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/数据运行监测｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/规则阈值与行为基线｜业务导向低保真设计稿 v0.2.md",
+      "docs/product/page-specs/监管资料与案例档案｜业务导向低保真设计稿 v0.2.md"
+    ],
+    "counts": {
+      "masterControl": 1,
+      "singlePageDrafts": 15,
+      "total": 16
+    },
+    "indexFile": "docs/product/page-specs/README.md"
+  },
+  "archive": {
+    "path": "docs/product/page-specs/归档",
+    "purpose": "存放重构前历史页面设计稿（旧 P01—P08、D01—D04 及配套说明），用于解释旧代码、支撑旧需求追踪与验收、新旧对比、历史审计与版本追溯；不作为新版页面开发依据。"
+  },
+  "v02Documents": {
+    "pageInventory": "docs/product/02_page_inventory_v0.2.md",
+    "implementationContract": "docs/product/03_prototype_implementation_contract_v0.2.md",
+    "mockDataContract": "docs/product/04_mock_data_contract.md",
+    "mockDataContractAddendum": "docs/product/04_mock_data_contract_addendum_v0.2.md",
+    "acceptanceChecklist": "docs/product/05_prototype_acceptance_checklist_v0.2.md",
+    "traceabilityMatrix": "docs/implementation/requirements_traceability_matrix_v0.2.md",
+    "designPackageManifest": "docs/product/design_package_manifest_v0.2.json"
+  },
+  "impactAnalysisDocuments": [
+    "docs/implementation/business_oriented_redesign_impact_analysis_v0.1.md",
+    "docs/implementation/design_to_code_mapping_v0.2.md",
+    "docs/implementation/round_1_information_architecture_contract_v0.1.md",
+    "docs/implementation/route_and_navigation_migration_plan_v0.1.md"
+  ],
+  "legacyDocuments": {
+    "keepInPlace": [
+      "docs/product/01_product_architecture_v0.3.md",
+      "docs/product/02_page_inventory_v0.1.md",
+      "docs/product/03_prototype_implementation_contract.md",
+      "docs/product/04_mock_data_contract.md",
+      "docs/product/05_prototype_acceptance_checklist.md",
+      "docs/implementation/requirements_traceability_matrix.md"
+    ],
+    "note": "旧版页面清单、实施契约、验收清单与追踪矩阵继续保留，用于证明旧版代码与旧版设计的对应关系，不得删除或覆盖。"
+  }
+}

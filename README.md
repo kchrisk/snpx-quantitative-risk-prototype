@@ -4,14 +4,14 @@
 
 ## 当前状态
 
-- 产品业务架构：已评审通过。
-- 页面级低保真设计：12个核心页面已评审通过，由使用者复制到 `docs/product/page-specs/`。
-- 实施契约、Mock数据契约和验收清单：已包含在本包中。
-- 前端代码：尚未初始化，应由Codex在读取全部产品文档后按实施契约创建。
+- 产品业务架构：已评审通过（`docs/product/01_product_architecture_v0.3.md`）。
+- 页面级低保真设计：已进入**业务导向新版设计基线**，16 份新版设计稿（1 份总控稿 + 15 份单页设计稿）位于 `docs/product/page-specs/` 根层级；旧版设计稿已归档至 `docs/product/page-specs/归档/` 用于历史追溯，不作为新版开发依据。
+- 新版基线文档：页面清单（`02_page_inventory_v0.2.md`）、实施契约（`03_prototype_implementation_contract_v0.2.md`）、Mock 补充说明（`04_mock_data_contract_addendum_v0.2.md`）、验收清单（`05_prototype_acceptance_checklist_v0.2.md`）、追踪矩阵（`docs/implementation/requirements_traceability_matrix_v0.2.md`）、设计包清单（`design_package_manifest_v0.2.json`）。
+- 前端代码：**当前代码仍主要对应旧版低保真设计，尚未完成新版业务导向重构**；第一轮信息架构与入口重构尚未开始。
 
 ## 开始前必须完成
 
-1. 将已保存的12份页面设计Markdown原名复制到 `docs/product/page-specs/`。
+1. 确认 `docs/product/page-specs/` 根层级已存在 16 份新版设计稿且旧稿位于 `归档/`。
 2. 运行：
 
 ```bash
