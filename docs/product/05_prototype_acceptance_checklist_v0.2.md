@@ -42,12 +42,12 @@
 
 记录每项任务的：是否独立完成、主要点击次数、错误进入次数、状态是否误解、是否知道下一步。
 
-- [x] 驾驶舱 → 风险监测结果 → 结果详情。（第二轮：`scripts/verify-round2-browser.cjs` task1 PASS）
-- [x] 业务办理看板 → 线索工作台或线索详情。（第二轮：task2 PASS）
-- [x] 预警处置 → 异常行为线索详情（预警与分类处置区域）。（第二轮：task6 PASS）
-- [x] 重点主体监测 → 市场主体详情。（第二轮：task3 PASS）
-- [ ] 结果详情 → 规则阈值与行为基线 → 监管资料与案例档案。
-- [ ] 数据运行监测 → 受影响场景、结果或线索。
+- [x] 驾驶舱 → 风险监测结果 → 结果详情。（第二轮：`scripts/verify-round2-browser.cjs` task1 PASS；最终：`verify-round-final-paths.cjs` P1 PASS）
+- [x] 业务办理看板 → 线索工作台或线索详情。（第二轮：task2 PASS；最终：P3 PASS）
+- [x] 预警处置 → 异常行为线索详情（预警与分类处置区域）。（第二轮：task6 PASS；最终：P4 PASS）
+- [x] 重点主体监测 → 市场主体详情。（第二轮：task3 PASS；最终：P5 PASS）
+- [x] 结果详情 → 规则阈值与行为基线 → 监管资料与案例档案。（最终：`verify-round-final-paths.cjs` P7 PASS，规则基线含 `ruleId`/`ruleVersion` 版本定位，来源制度进入 `/knowledge-archives`）
+- [x] 数据运行监测 → 受影响场景、结果或线索。（最终：P2 PASS，`scenarioId=R3-S01` 带入数据运行监测并下钻受影响对象）
 
 ## 6. 页面状态覆盖
 
@@ -110,27 +110,27 @@
 
 ### 7.8 监测数据
 
-- [ ] 按来源自动定位。
-- [ ] 结算数据标记为"数据能力建设中"，不使用成交数据伪装。
-- [ ] 无查询结果不直接解释为没有发生相关行为。
+- [x] 按来源自动定位。（第四轮：`categoryForScenario()` 按来源场景推导分类；`resultId`/`clueId`/`entityId` 来源定位；最终 P6 路径 PASS）
+- [x] 结算数据标记为数据能力缺口，不使用成交数据伪装。（第四轮：`/monitoring-data?category=settlement` 展示"当前原型尚未接入结算数据，本页暂不提供结算数据查询"；`monitoring-data-final.png` 截图；**不标记为已完成**）
+- [x] 无查询结果不直接解释为没有发生相关行为。（第四轮：三类空状态区分；`round-4-data-rules-knowledge.test.ts`）
 
 ### 7.9 数据运行监测
 
-- [ ] 当前问题与历史问题分开；默认按业务影响排序。
-- [ ] 每项问题说明影响什么和不影响什么。
-- [ ] 数据问题不进入市场风险和线索统计。
+- [x] 当前问题与历史问题分开；默认按业务影响排序。（第四轮：`tab=current/history` + `sortDataIssuesByBusinessImpact`；`data-operations-final.png` 截图）
+- [x] 每项问题说明影响什么和不影响什么。（第四轮：`DataIssue.impactDescription`/`noImpactDescription`；P2 路径 PASS）
+- [x] 数据问题不进入市场风险和线索统计。（第四轮：选择器独立统计；`round-final.test.ts`、`round-4-data-rules-knowledge.test.ts`）
 
 ### 7.10 规则阈值与行为基线
 
-- [ ] 三页签：正式规则与阈值/待核准口径/行为基线。
-- [ ] 正式规则与待核准内容有明确文字区分。
-- [ ] 基线标注"不替代正式阈值"。
+- [x] 三页签：正式规则与阈值/待核准口径/行为基线。（第一轮已实施，第四轮深化；`rules-baselines-final.png` 截图）
+- [x] 正式规则与待核准内容有明确文字区分。（顶部固定概念说明 + 待核准黄色提示；`round-4-data-rules-knowledge.test.ts`）
+- [x] 基线标注"不替代正式阈值"。（第四轮：行为基线页签与卡片明确标注；`round-4-data-rules-knowledge.test.ts`）
 
 ### 7.11 监管资料与案例档案
 
-- [ ] 四页签：监管制度/业务口径/场景设计档案/案例档案。
-- [ ] 场景设计档案聚合已有对象，不创建第二套场景。
-- [ ] 案例同时覆盖认定成立和不成立，不自动套用结论。
+- [x] 四页签：监管制度/业务口径/场景设计档案/案例档案。（第一轮已实施，第四轮深化；`knowledge-archives-final.png` 截图）
+- [x] 场景设计档案聚合已有对象，不创建第二套场景。（`getScenarioArchiveView()` 纯聚合；P8 路径 PASS）
+- [x] 案例同时覆盖认定成立和不成立，不自动套用结论。（`business-invariants.test.ts`；案例页签核验）
 
 ### 7.12 风险监测场景详情
 
@@ -185,4 +185,22 @@
 
 ## 10. 禁止事项复查
 
-- [x] 页面无"当前无风险""主体风险得分""高风险主体""规则命中即违规""严重预警即严重异常""数据不足即结果为0""试算命中即达到线索条件""相似案例即相同结论"等误导表达。（第二轮：`round-2-daily-entries.test.ts` 禁止概念扫描 + 浏览器验收）
+- [x] 页面无"当前无风险""主体风险得分""高风险主体""规则命中即违规""严重预警即严重异常""数据不足即结果为0""试算命中即达到线索条件""相似案例即相同结论"等误导表达。（第二轮：`round-2-daily-entries.test.ts` 禁止概念扫描 + 浏览器验收；最终收口：16 页逐页核验无此类表达）
+
+## 11. 最终收口验收（2026-08-03）
+
+| 验收项 | 结果 | 测试证据 | 浏览器证据 | 截图证据 | 文档证据 |
+| --- | --- | --- | --- | --- | --- |
+| 自动检查 | 通过 | `pnpm typecheck` 0 错误；`pnpm lint` 0 错误；`pnpm test` 354 通过（13 文件）；`pnpm build` 通过 | — | — | `final_business_oriented_prototype_acceptance.md` §10 |
+| 开发环境 `pnpm dev` | 通过 | — | `verify-round-final-browser.cjs` dev 16/16 PASS，0 控制台错误、0 Hydration、0 横向溢出 | 16 张 `*-final.png` | 同上 §11 |
+| 生产环境 `pnpm build && pnpm start` | 通过 | — | `verify-round-final-browser.cjs` prod 16/16 PASS，同上 | 16 张 `*-final.png` | 同上 §11 |
+| 15 个主要页面 + 1 个兼容页面 | 通过 | `navigation.test.ts`、`round-1-routes.test.ts` | 16 页逐页核验均 200 | 16 张 `*-final.png` | `as_built_architecture_review_v0.2.md` §2、§3 |
+| 9 条业务路径 | 通过 | `round-3-detail-pages.test.ts` 等 | `verify-round-final-paths.cjs` 61/61 步骤 PASS | `path-verification.txt` | 最终验收报告 §8 |
+| 最终视觉验收 | 通过 | — | 1440×900 与 1920×1080 双视口 0 横向溢出 | 16 张 `*-final.png` | 最终验收报告 §13 |
+| 兼容路由 `/rules-knowledge` | 通过 | `navigation.test.ts` | 开发/生产双环境 200，深链正常 | `rules-knowledge-compatibility-final.png` | `as_built_architecture_review_v0.2.md` §8.4 |
+
+### 未标记为已完成的事项
+
+- **结算数据（数据能力缺口）**：未接入真实结算数据，未使用成交数据替代；`/monitoring-data?category=settlement` 展示能力缺口说明。**不纳入本次已实现范围，不标记为"已完成"。**
+- 场景设计档案完整详情（A08）未新增独立路由，继续使用现有场景详情页聚合。
+- 生产规则配置与审批、后端/数据库/登录/权限、生产数据修复均不在本次原型范围。
