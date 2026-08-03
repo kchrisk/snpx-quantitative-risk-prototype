@@ -523,16 +523,23 @@ export interface DashboardView {
     involvedEntities: number
     entitiesWithActiveClues: number
     entitiesWithMultiScenarios: number
+    /** 达到线索条件结果涉及的主体数与场景数 */
+    reachEntities: number
+    reachScenarios: number
   }
   factSummary: string
   attentionItems: {
     key: string
+    /** 事项类型 */
+    type: string
+    /** 一句话事实 */
     text: string
+    /** 关注原因/当前状态 */
     detail: string
     link: string
     linkText: string
   }[]
-  trend: { date: string; label: string; results: number; clues: number }[]
+  trend: { date: string; label: string; results: number; clues: number; reachCondition: number }[]
   distribution: { domain: string; resultCount: number; clueCount: number; entityCount: number }[]
   clueStages: { label: string; count: number }[]
   deadlineInfo: { normal: number; nearing: number; overdue: number }
@@ -572,26 +579,56 @@ function dayLabel(dateStr: string): string {
   return `${Number(d.slice(0, 2))}/${Number(d.slice(3, 5))}`
 }
 
-export function getDashboardView(range: TimeRange = '近7天', riskDomain?: string): DashboardView {
-  const bounds = getTimeRangeBounds(range)
+export type DashboardScope = TimeRange | '最新完整监测日' | '今日'
+
+/** 驾驶舱统计范围：最新完整监测日 = 2026-08-02（固定原型基准完整监测日）；今日同值 */
+function dashboardBounds(scope: DashboardScope): {
+  from: string
+  to: string
+  prevFrom: string
+  prevTo: string
+  trendFrom: string
+  trendTo: string
+} {
+  if (scope === '最新完整监测日' || scope === '今日') {
+    return {
+      from: '2026-08-02T00:00:00+08:00',
+      to: '2026-08-02T23:59:59+08:00',
+      prevFrom: '2026-08-01T00:00:00+08:00',
+      prevTo: '2026-08-01T23:59:59+08:00',
+      // 结果趋势始终展示近7天变化（设计稿 §8.1）
+      trendFrom: '2026-07-27T00:00:00+08:00',
+      trendTo: '2026-08-02T23:59:59+08:00',
+    }
+  }
+  const b = getTimeRangeBounds(scope)
+  const prevDays = scope === '近7天' ? 7 : 30
+  const prevEnd = new Date(b.from)
+  prevEnd.setDate(prevEnd.getDate() - 1)
+  const prevStart = new Date(prevEnd)
+  prevStart.setDate(prevStart.getDate() - (prevDays - 1))
+  const fmt = (d: Date) => d.toISOString().replace('T', 'T').slice(0, 10)
+  return {
+    from: b.from,
+    to: b.to,
+    prevFrom: `${fmt(prevStart)}T00:00:00+08:00`,
+    prevTo: `${fmt(prevEnd)}T23:59:59+08:00`,
+    trendFrom: b.from,
+    trendTo: b.to,
+  }
+}
+
+export function getDashboardView(scope: DashboardScope = '近7天', riskDomain?: string): DashboardView {
+  const range = scope === '最新完整监测日' || scope === '今日' ? '近7天' : scope
+  const { from: boundsFrom, to: boundsTo, prevFrom, prevTo, trendFrom, trendTo } = dashboardBounds(scope)
+  const bounds = { from: boundsFrom, to: boundsTo }
+  const prevBounds = { from: prevFrom, to: prevTo }
+  const trendBounds = { from: trendFrom, to: trendTo }
   // 全局筛选：风险域（暂不可监测场景与数据问题不随筛选隐藏）
   const inRiskDomain = (scenarioId: string): boolean => {
     if (!riskDomain) return true
     return getScenarioById(scenarioId)?.riskDomain === riskDomain
   }
-  const prev = getTimeRangeBounds(range === '近7天' ? '近30天' : '近7天')
-  // 前一周期（同等长度）直接按范围前推：近7天 → 前7天
-  const prevDays = range === '近7天' ? 7 : 30
-  const prevEnd = new Date(bounds.from)
-  prevEnd.setDate(prevEnd.getDate() - 1)
-  const prevStart = new Date(prevEnd)
-  prevStart.setDate(prevStart.getDate() - (prevDays - 1))
-  const fmt = (d: Date) => d.toISOString().replace('T', 'T').slice(0, 10)
-  const prevBounds = {
-    from: `${fmt(prevStart)}T00:00:00+08:00`,
-    to: `${fmt(prevEnd)}T23:59:59+08:00`,
-  }
-  void prev
 
   // ---- 数据更新时间 ----
   const businessDataTo =
@@ -645,13 +682,46 @@ export function getDashboardView(range: TimeRange = '近7天', riskDomain?: stri
   const affectedScenarios = scenarios.filter(s => s.runStatus === '部分受影响')
   const unmonitorableScenarios = scenarios.filter(s => s.runStatus === '暂不可监测')
 
-  // ---- 当前需要关注（按优先级取前5）----
+  // ---- 当前重点关注（设计稿排序：暂不可监测场景 → 严重预警 → 超期/临期 → 数据更新待复核 → 新达到线索条件 → 多场景/持续发现）----
   const attentionItems: DashboardView['attentionItems'] = []
+  const pushAttention = (
+    item: Omit<DashboardView['attentionItems'][number], 'key'> & { key: string },
+  ): void => {
+    if (attentionItems.length >= 5) return
+    attentionItems.push(item as DashboardView['attentionItems'][number])
+  }
+
+  const unmonitorableAttention = scenarios.filter(s => s.runStatus === '暂不可监测')
+  if (unmonitorableAttention.length > 0) {
+    const s = unmonitorableAttention[0]
+    const issue = dataIssues.find(d => d.affectedScenarioIds.includes(s.id))
+    pushAttention({
+      key: 'unmonitorable',
+      type: '场景运行问题',
+      text: `${s.id}暂不可监测`,
+      detail: `${issue?.summary ?? '关键数据缺失'}，本期相关正式结果尚未形成，不能据此判断未发现异常。`,
+      link: issue ? `/data-operations?issueId=${issue.id}` : `/scenarios?operationStatus=暂不可监测`,
+      linkText: '查看数据问题',
+    })
+  }
+  const severeClues = activeClues.filter(c => c.monitoringLevel === '严重')
+  if (severeClues.length > 0) {
+    const first = severeClues[0]
+    pushAttention({
+      key: 'severe',
+      type: '正式预警事项',
+      text: `${first.scenarioName}存在${severeClues.length}条正式严重预警线索`,
+      detail: `${first.id}当前处于${first.stage}阶段。严重预警用于确定查看优先级，不是异常行为认定。`,
+      link: '/warning-disposition?tab=warnings',
+      linkText: '查看预警处置',
+    })
+  }
   const activeOverdue = activeClues.filter(c => c.deadlineStatus === '已超期')
   if (activeOverdue.length > 0) {
     const first = activeOverdue[0]
-    attentionItems.push({
+    pushAttention({
       key: 'overdue',
+      type: '办理超期',
       text: `${activeOverdue.length}条异常行为线索已经超期`,
       detail: `其中最新一条为${first.id}（${first.entityName}），当前处于${first.stage}阶段。`,
       link: '/clues?tab=active&deadlineStatus=已超期',
@@ -659,77 +729,91 @@ export function getDashboardView(range: TimeRange = '近7天', riskDomain?: stri
     })
   }
   const activeNearing = activeClues.filter(c => c.deadlineStatus === '临期')
-  if (attentionItems.length < 5 && activeNearing.length > 0) {
-    attentionItems.push({
+  if (attentionItems.length < 4 && activeNearing.length > 0) {
+    pushAttention({
       key: 'nearing',
+      type: '办理临期',
       text: `${activeNearing.length}条异常行为线索即将到期`,
       detail: `其中最新一条为${activeNearing[0].id}，办理期限为${activeNearing[0].deadline}。`,
       link: '/clues?tab=active&deadlineStatus=临期',
       linkText: '查看临期线索',
     })
   }
-  const severeClues = activeClues.filter(c => c.monitoringLevel === '严重')
-  if (attentionItems.length < 5 && severeClues.length > 0) {
-    attentionItems.push({
-      key: 'severe',
-      text: `${severeClues.length}条线索为正式严重监测等级`,
-      detail: `其中${severeClues[0].id}（${severeClues[0].scenarioName}）处于${severeClues[0].stage}阶段。正式严重预警仅用于确定查看优先级，不是异常行为认定。`,
-      link: '/clues?tab=active&monitoringLevel=严重',
-      linkText: '查看严重预警线索',
-    })
-  }
   const reverifyClues = activeClues.filter(c => c.dataUpdateNotice)
-  if (attentionItems.length < 5 && reverifyClues.length > 0) {
-    attentionItems.push({
+  if (reverifyClues.length > 0) {
+    pushAttention({
       key: 'reverify',
+      type: '数据更新待复核',
       text: `${reverifyClues.length}条线索因来源数据更新待重新核实`,
       detail: `其中${reverifyClues[0].id}（${reverifyClues[0].entityName}）需重新核对相关事实。数据更新不自动关闭线索或改变认定。`,
       link: '/clues?tab=active',
-      linkText: '查看待核实线索',
+      linkText: '查看待复核线索',
     })
   }
-  const newUnverified = activeClues.filter(c => c.stage === '待核实' && c.formationTime >= bounds.from)
-  if (attentionItems.length < 5 && newUnverified.length > 0) {
-    attentionItems.push({
-      key: 'new-clue',
-      text: `${newUnverified.length}条新生成线索尚未开始核实`,
-      detail: `最新一条为${newUnverified[0].id}（${newUnverified[0].scenarioName}），处于待核实阶段。`,
-      link: '/clues?tab=active&clueStage=待核实',
-      linkText: '查看待核实线索',
+  const newReach = curFormalCurrent.filter(r => r.judgement === '达到线索生成条件')
+  if (newReach.length > 0) {
+    const latest = newReach[0]
+    pushAttention({
+      key: 'reach',
+      type: '新监测发现',
+      text: `${getScenarioById(latest.scenarioId)?.name ?? latest.scenarioName}新增${newReach.length}条达到线索条件的结果`,
+      detail: `最新一条为${latest.id}（${latest.monitorObject}），是否已生成线索以当前去向为准。`,
+      link: '/monitoring-results?resultType=formal&judgement=达到线索生成条件',
+      linkText: '查看监测结果',
     })
   }
-  const unmonitorable = scenarios.filter(s => s.runStatus === '暂不可监测')
-  if (attentionItems.length < 5 && unmonitorable.length > 0) {
-    const s = unmonitorable[0]
-    const issue = dataIssues.find(d => d.affectedScenarioIds.includes(s.id))
-    attentionItems.push({
-      key: 'unmonitorable',
-      text: `${s.id}场景暂不可监测`,
-      detail: `${issue?.summary ?? '关键数据缺失'}，相关结果可能尚未形成。`,
-      link: issue ? `/data-operations?issueId=${issue.id}` : '/data-operations',
-      linkText: '查看数据问题',
+  if (attentionItems.length < 4) {
+    const multiEntities = Array.from(new Set(curFormalCurrent.filter(r => r.entityId).map(r => r.entityId))).filter(id => {
+      const scenes = new Set(curFormalCurrent.filter(r => r.entityId === id).map(r => r.scenarioId))
+      return scenes.size >= 2
     })
+    if (multiEntities.length > 0) {
+      pushAttention({
+        key: 'multi-entity',
+        type: '多场景监测发现',
+        text: `${multiEntities.length}家主体近期涉及多个风险监测场景`,
+        detail: '多场景涉及仅表示同一主体近期出现在多个监测场景，不等于存在多项异常行为。',
+        link: '/market-entities?tab=focus',
+        linkText: '查看重点主体',
+      })
+    }
   }
-  if (attentionItems.length < 3) {
-    attentionItems.push({
+  if (attentionItems.length === 0) {
+    pushAttention({
       key: 'normal',
+      type: '监测运行正常',
       text: '当前监测运行正常',
       detail: `${normalScenarios.length}个场景正常运行，近期未形成需要优先办理的事项。`,
       link: '/scenarios',
-      linkText: '查看风险监测场景',
+      linkText: '查看风险场景目录',
     })
   }
 
-  // ---- 趋势（按日）----
+  // ---- 趋势（按日；最新完整监测日模式下展示近7天变化）----
+  const trendFormal = results.filter(
+    r =>
+      r.resultNature === '正式结果' &&
+      r.formationTime >= trendBounds.from &&
+      r.formationTime <= trendBounds.to &&
+      inRiskDomain(r.scenarioId),
+  )
+  const trendSuperseded = new Set(trendFormal.map(r => r.previousVersionId).filter(Boolean) as string[])
+  const trendFormalCurrent = trendFormal.filter(r => !trendSuperseded.has(r.id))
+  const trendClues = clues.filter(
+    c => c.formationTime >= trendBounds.from && c.formationTime <= trendBounds.to && inRiskDomain(c.scenarioId),
+  )
   const days = new Set<string>()
-  for (const r of curFormalCurrent) days.add(r.formationTime.slice(0, 10))
-  for (const c of curClues) days.add(c.formationTime.slice(0, 10))
+  for (const r of trendFormalCurrent) days.add(r.formationTime.slice(0, 10))
+  for (const c of trendClues) days.add(c.formationTime.slice(0, 10))
   const dateList = Array.from(days).sort()
   const trend = dateList.map(date => ({
     date,
     label: dayLabel(date),
-    results: curFormalCurrent.filter(r => r.formationTime.startsWith(date)).length,
-    clues: curClues.filter(c => c.formationTime.startsWith(date)).length,
+    results: trendFormalCurrent.filter(r => r.formationTime.startsWith(date)).length,
+    clues: trendClues.filter(c => c.formationTime.startsWith(date)).length,
+    reachCondition: trendFormalCurrent.filter(
+      r => r.formationTime.startsWith(date) && r.judgement === '达到线索生成条件',
+    ).length,
   }))
 
   // ---- 风险域分布 ----
@@ -838,14 +922,21 @@ export function getDashboardView(range: TimeRange = '近7天', riskDomain?: stri
     affectedScenarios.length + unmonitorableScenarios.length > 0
       ? `${affectedScenarios.length}个场景部分受影响、${unmonitorableScenarios.length}个场景暂不可监测，相关统计可能不完整。`
       : ''
-  const factSummary = `${range}系统形成${newFormalResults}条正式风险监测结果，其中${curFormalCurrent.filter(r => r.judgement === '达到线索生成条件').length}条达到线索生成条件。当前共有${activeClues.length}条在办异常行为线索，${deadlineInfo.overdue}条已经超期。结果主要集中${topDomain ? `在“${topDomain}”类场景` : '于多个风险域'}。${dataIssueNote}`
+  const scopeLabel = scope === '最新完整监测日' || scope === '今日' ? '最新完整监测日' : range
+  const reachEntities = new Set(
+    curFormalCurrent.filter(r => r.judgement === '达到线索生成条件').map(r => r.entityId).filter((e): e is string => Boolean(e)),
+  ).size
+  const reachScenarios = new Set(
+    curFormalCurrent.filter(r => r.judgement === '达到线索生成条件').map(r => r.scenarioId),
+  ).size
+  const factSummary = `${scopeLabel}系统形成${newFormalResults}条正式风险监测结果，其中${curFormalCurrent.filter(r => r.judgement === '达到线索生成条件').length}条达到线索生成条件。当前共有${activeClues.length}条在办异常行为线索，${deadlineInfo.overdue}条已经超期。结果主要集中${topDomain ? `在“${topDomain}”类场景` : '于多个风险域'}。${dataIssueNote}`
 
   return {
     dataUpdateInfo: {
       businessDataTo: formatDisplayTime(businessDataTo),
       accessLogTo: '2026-08-02 18:05',
       lastScenarioCalc: formatDisplayTime(lastScenarioCalc),
-      timeRange: range,
+      timeRange: scopeLabel,
     },
     health: {
       total: scenarios.length,
@@ -876,6 +967,8 @@ export function getDashboardView(range: TimeRange = '近7天', riskDomain?: stri
       involvedEntities: involvedEntityIds.size,
       entitiesWithActiveClues,
       entitiesWithMultiScenarios,
+      reachEntities,
+      reachScenarios,
     },
     factSummary,
     attentionItems,

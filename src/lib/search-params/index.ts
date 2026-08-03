@@ -1,3 +1,4 @@
+import { RISK_CATEGORY_LABELS } from '@/config/risk-categories'
 import {
   RISK_DOMAINS,
   RULE_STATUSES,
@@ -33,6 +34,8 @@ import {
 /** 统一支持的查询参数集合（页面无关） */
 export interface ListParams {
   timeRange?: TimeRange
+  /** P01 驾驶舱监测时间：最新完整监测日 / 今日 / 近7天 / 近30天 */
+  monitoringTime?: string
   riskDomain?: string
   scenarioId?: string
   ruleStatus?: string
@@ -62,10 +65,12 @@ export interface ListParams {
   owner?: string
   keyword?: string
   sort?: string
-  /** 页签：P04 active/closed；D04 overview/…/records；P07 current/history；P08 六个知识页签 slug；预警处置 warnings/disposals/completed；监管资料 scenario-archives */
+  /** 页签：P04 active/closed；D04 overview/…/records；P07 current/history；P08 六个知识页签 slug；预警处置 warnings/disposals/completed；监管资料 scenario-archives；P03 重点主体 focus/all */
   tab?:
     | 'active'
     | 'closed'
+    | 'focus'
+    | 'all'
     | 'overview'
     | 'market-behavior'
     | 'monitoring'
@@ -84,6 +89,8 @@ export interface ListParams {
     | 'disposals'
     | 'completed'
     | 'scenario-archives'
+  /** 常用业务视图（场景目录/监测结果/线索工作台/重点主体/预警处置共用）：写入 URL，刷新保持 */
+  view?: string
   /** 来源上下文标识，如 from=scenario / from=result */
   from?: string
   /** P05 主体类型筛选 */
@@ -162,6 +169,7 @@ export interface ListParams {
 
 const LIST_PARAM_KEYS: (keyof ListParams)[] = [
   'timeRange',
+  'monitoringTime',
   'riskDomain',
   'scenarioId',
   'ruleStatus',
@@ -180,6 +188,7 @@ const LIST_PARAM_KEYS: (keyof ListParams)[] = [
   'deadlineStatus',
   'owner',
   'keyword',
+  'view',
   'sort',
   'tab',
   'from',
@@ -240,6 +249,8 @@ const WHITELISTS: WhitelistMap = {
   tab: [
     'active',
     'closed',
+    'focus',
+    'all',
     'overview',
     'market-behavior',
     'monitoring',
@@ -258,7 +269,7 @@ const WHITELISTS: WhitelistMap = {
   participationStatus: PARTICIPATION_STATUSES,
   hasResults: ['1', '0'],
   hasActiveClues: ['1', '0'],
-  category: MONITORING_DATA_CATEGORIES.map(c => c.slug),
+  category: [...MONITORING_DATA_CATEGORIES.map(c => c.slug), ...RISK_CATEGORY_LABELS],
   accountEntityType: ENTITY_TYPES,
   relationStatus: ['已确认', '已备案', '待核实', '已失效', '存在争议'],
   issueType: DATA_ISSUE_TYPES,
@@ -271,6 +282,8 @@ const WHITELISTS: WhitelistMap = {
 
 /** 自由文本参数：不校验枚举，但拒绝超长值 */
 const FREE_KEYS: (keyof ListParams)[] = [
+  'monitoringTime',
+  'view',
   'scenarioId',
   'entityId',
   'monitorObject',
@@ -375,4 +388,15 @@ export function toSearchParams(params: Partial<ListParams>): URLSearchParams {
     search.set(key, String(value))
   }
   return search
+}
+
+/**
+ * 从列表页进入详情页时携带来源与当前筛选上下文。
+ * 返回时详情页通过 backParams 恢复原页签、视图与筛选。
+ */
+export function detailHrefWithContext(basePath: string, id: string, source: string, search: URLSearchParams): string {
+  const next = new URLSearchParams(search)
+  next.set('from', source)
+  const s = next.toString()
+  return `${basePath}/${id}${s ? `?${s}` : ''}`
 }
