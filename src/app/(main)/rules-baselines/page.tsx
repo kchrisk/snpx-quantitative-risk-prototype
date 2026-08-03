@@ -19,7 +19,6 @@ import {
   FormalRulesTab,
   CandidateRulesTab,
   ComparisonRefsTab,
-  StatBlock,
   tabStatusOptions,
 } from '@/components/knowledge/knowledge-tabs'
 import { PageBreadcrumb } from '@/components/common/PageBreadcrumb'
@@ -89,16 +88,34 @@ function RulesBaselinesView() {
         ))}
       </div>
 
-      {/* 顶部统计 */}
-      <div className="grid grid-cols-4 gap-3">
-        <StatBlock label="正式规则" value={`${stats.formalRuleCount}项`} />
-        <StatBlock label="待核准口径" value={`${stats.candidateRuleCount}项`} />
-        <StatBlock label="行为基线" value={`${comparisonRefs.length}项`} />
-        <StatBlock label="近期有版本变化" value={`${stats.pendingUpdateRuleCount + stats.versionChangedRuleCount}项`} />
+      {/* 顶部概况：一行简洁统计 */}
+      <div className="flex items-center gap-4 text-sm text-gray-600 flex-wrap">
+        <span>正式规则：<strong className="text-gray-900">{stats.formalRuleCount}项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>当前已生效：<strong className="text-gray-900">{
+          formalRules.filter(r => r.status === '已生效').length
+        }项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>待核准口径：<strong className="text-gray-900">{stats.candidateRuleCount}项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>行为基线：<strong className="text-gray-900">{comparisonRefs.length}项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>近期版本变化：<strong className="text-gray-900">{stats.pendingUpdateRuleCount + stats.versionChangedRuleCount}项</strong></span>
       </div>
-      <p className="text-[10px] text-gray-400">
-        正式规则、待核准口径和行为基线为三类不同对象，不能合并统计或互相替代。
-      </p>
+
+      {/* 状态提示 */}
+      {stats.candidateRuleCount > 0 && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-2.5 text-sm text-yellow-800 flex items-center justify-between">
+          <span>当前有 {stats.candidateRuleCount} 项候选口径正在试算，相关结果不进入正式监测和线索办理。</span>
+          <button onClick={() => setParam('tab', 'candidate-rules')} className="text-xs text-yellow-700 hover:underline shrink-0">查看待核准口径</button>
+        </div>
+      )}
+      {stats.pendingUpdateRuleCount + stats.versionChangedRuleCount > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 text-sm text-blue-800 flex items-center justify-between">
+          <span>当前有 {stats.pendingUpdateRuleCount + stats.versionChangedRuleCount} 项规则近期有版本变化。</span>
+          <button onClick={() => setParam('status', '已被替代')} className="text-xs text-blue-600 hover:underline shrink-0">查看版本安排</button>
+        </div>
+      )}
 
       {/* 统一查询 */}
       <Card>

@@ -21,7 +21,6 @@ import {
   RegulationsTab,
   BusinessTermsTab,
   CasesTab,
-  StatBlock,
 } from '@/components/knowledge/knowledge-tabs'
 import { PageBreadcrumb } from '@/components/common/PageBreadcrumb'
 
@@ -84,10 +83,52 @@ function KnowledgeArchivesView() {
         <p className="text-sm text-gray-500 mt-0.5">查询监管依据、业务口径、场景设计和历史案例</p>
       </div>
 
+      {/* 全局资料检索 */}
+      <div className="flex items-center gap-2">
+        <div className="flex-1 relative">
+          <input
+            className="border rounded px-3 py-2 text-sm w-full"
+            placeholder="搜索制度名称、条款内容、业务术语、场景名称或案例事实"
+            defaultValue={params.keyword ?? ''}
+            onKeyDown={e => { if (e.key === 'Enter') setParam('keyword', (e.target as HTMLInputElement).value || null) }}
+          />
+        </div>
+        <select className="border rounded px-2 py-1 text-xs" value={params.tab ?? 'all'} onChange={e => {
+          if (e.target.value === 'all') setParam('tab', null)
+          else setParam('tab', e.target.value)
+        }}>
+          <option value="all">全部资料</option>
+          <option value="regulations">监管制度</option>
+          <option value="business-terms">业务口径</option>
+          <option value="scenario-archives">场景设计</option>
+          <option value="case-experiences">案例档案</option>
+        </select>
+        <button className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700" onClick={() => setParam('keyword', params.keyword || null)}>搜索</button>
+      </div>
+
       {/* 固定概念说明 */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 text-sm text-blue-800">
         <p>监管制度原文是正式依据；业务口径用于统一系统理解；场景设计档案记录项目设计和版本；案例档案只用于参考历史核实方法和处置经验。</p>
         <p className="text-xs mt-1">业务理解不能替代制度原文；场景设计不能扩大监管要求；历史案例不能直接套用认定结论；相似案例不能替代当前事实和证据。</p>
+      </div>
+
+      {/* 顶部概况：一行统计 */}
+      <div className="flex items-center gap-4 text-sm text-gray-600 flex-wrap">
+        <span>现行有效制度：<strong className="text-gray-900">{regulatoryDocuments.filter(d => d.status === '现行有效').length}份</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>业务口径：<strong className="text-gray-900">{businessTerms.length}项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>场景设计档案：<strong className="text-gray-900">{scenarios.length}项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>案例档案：<strong className="text-gray-900">{caseExperiences.length}项</strong></span>
+        <span className="text-gray-300">｜</span>
+        <span>近期更新：<strong className="text-gray-900">{regulatoryDocuments.filter(d => d.issueDate >= '2026-01-01').length}项</strong></span>
+      </div>
+
+      {/* 更新提示 */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 text-sm text-blue-800 flex items-center justify-between">
+        <span>《陕西电力市场经营主体异常行为监测及处理办法（试行）》已发布新版本，关联规则来源说明待复核。</span>
+        <button className="text-xs text-blue-600 hover:underline shrink-0">查看制度变化</button>
       </div>
 
       {/* 页签 */}
@@ -103,14 +144,6 @@ function KnowledgeArchivesView() {
         ))}
       </div>
 
-      {/* 顶部统计 */}
-      <div className="grid grid-cols-5 gap-3">
-        <StatBlock label="现行有效制度" value={`${regulatoryDocuments.filter(d => d.status === '现行有效').length}份`} />
-        <StatBlock label="业务口径" value={`${businessTerms.length}项`} />
-        <StatBlock label="场景设计档案" value={`${scenarios.length}项`} />
-        <StatBlock label="案例档案" value={`${caseExperiences.length}项`} />
-        <StatBlock label="近期更新" value={`${regulatoryDocuments.filter(d => d.issueDate >= '2026-01-01').length}项`} />
-      </div>
       <p className="text-[10px] text-gray-400">
         资料数量不代表监管要求或风险事项数量。
       </p>
