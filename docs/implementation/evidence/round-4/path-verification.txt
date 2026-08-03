@@ -1,0 +1,64 @@
+PASS  [P1] 起点 驾驶舱  status=200 http://127.0.0.1:3123/dashboard
+PASS  [P1] 驾驶舱→监测结果  /monitoring-results
+PASS  [P1] 风险监测结果页  /monitoring-results
+PASS  [P1] 结果列表→结果详情  /monitoring-results/JR-20260802-0017?from=monitoring-results
+PASS  [P1] 结果详情渲染  /monitoring-results/JR-20260802-0017?from=monitoring-results
+PASS  [P1] 结果详情→关联线索  /clues/XS-20260802-0003
+PASS  [P1] 线索详情渲染  /clues/XS-20260802-0003 返回链接=true
+PASS  [P1] 控制台错误  0
+PASS  [P2] 起点 场景目录  status=200
+PASS  [P2] 场景目录→场景详情  /scenarios/R3-S01?from=scenarios
+PASS  [P2] 场景详情（暂不可监测）  /scenarios/R3-S01?from=scenarios
+PASS  [P2] 场景详情→数据运行监测  /data-operations?scenarioId=R3-S01
+PASS  [P2] 数据运行监测(参数带入)  http://127.0.0.1:3123/data-operations?scenarioId=R3-S01 带入场景=true
+PASS  [P2] 数据运行→受影响对象  /scenarios/R3-S01
+PASS  [P2] 控制台错误  0
+PASS  [P3] 起点 业务办理看板  status=200
+PASS  [P3] 看板→线索详情  /clues/XS-20260802-0005?from=task-board
+PASS  [P3] 线索详情+返回上下文  返回上下文=true
+PASS  [P3] 核实中样本  /clues/XS-20260802-0003
+PASS  [P3] 待认定样本  /clues/XS-20260802-0014
+PASS  [P3] 处置样本(section定位)  /clues/XS-20260802-0006?from=warning-disposition&backTab=warnings&section=disposal 处置区=true
+PASS  [P3] 控制台错误  0
+PASS  [P4] 起点 预警处置(预警事项)  status=200
+PASS  [P4] 严重预警展示  含严重等级
+PASS  [P4] 预警→线索详情  /clues/XS-20260802-0015?from=warning-disposition&backTab=warnings
+PASS  [P4] 线索详情(等级/认定分离+返回)  等级分离=true 返回=true
+PASS  [P4] 控制台错误  0
+PASS  [P5] 起点 重点主体监测  status=200
+PASS  [P5] 主体列表→主体详情  /market-entities/ENT-0001?tab=overview&from=market-entities&backTab=focus
+PASS  [P5] 主体详情渲染  /market-entities/ENT-0001?tab=overview&from=market-entities&backTab=focus
+PASS  [P5] 主体详情→结果详情  /monitoring-results/JR-20260802-0017?tab=monitoring&from=market-entities&backTab=focus
+PASS  [P5] 结果详情(返回主体)  返回=true
+PASS  [P5] 结果详情→返回主体详情  /market-entities/ENT-0001?tab=monitoring&from=market-entities&backTab=focus
+PASS  [P5] 返回主体详情(页签定位)  http://127.0.0.1:3123/market-entities/ENT-0001?tab=monitoring&from=market-entities&backTab=focus 回主体=true
+PASS  [P5] 控制台错误  0
+PASS  [P6] 起点 监测数据(来源带入)  status=200 http://127.0.0.1:3123/monitoring-data?resultId=JR-20260802-0017
+PASS  [P6] 来源上下文展示  来源带入=true
+PASS  [P6] 打开记录详情抽屉  点击"详情"按钮
+PASS  [P6] 记录详情内容(关联信息)  含关联/记录=true
+PASS  [P6] 控制台错误  0
+PASS  [P7] 起点 结果详情(规则与来源)  status=200
+PASS  [P7] 形成时规则版本展示  /monitoring-results/JR-20260802-0017?ws=rules
+PASS  [P7] 结果详情→规则基线  /rules-baselines?tab=formal-rules&ruleId=RL-R2S10-001&ruleVersion=1.2.0&scenarioId=R2-S10
+PASS  [P7] 规则基线(版本定位)  版本定位=true http://127.0.0.1:3123/rules-baselines?tab=formal-rules&ruleId=RL-R2S10-001&ruleVersion=1.2.0&scenarioId=R2-S10
+PASS  [P7] 规则基线→监管资料与案例档案  /knowledge-archives
+PASS  [P7] 来源制度页  /knowledge-archives
+PASS  [P7] 控制台错误  0
+PASS  [P8] 起点 监管资料与案例档案(场景设计档案)  status=200
+PASS  [P8] 场景设计档案页签  含场景档案页签
+PASS  [P8] 场景档案→场景详情  /scenarios/R2-S10
+PASS  [P8] 场景详情渲染  /scenarios/R2-S10
+PASS  [P8] 场景详情→规则基线  /rules-baselines
+PASS  [P8] 控制台错误  0
+PASS  [P9] 起点 场景目录(待核准)  status=200
+PASS  [P9] 待核准场景展示  /scenarios?ruleStatus=%E5%BE%85%E6%A0%B8%E5%87%86
+PASS  [P9] 待核准场景→试算结果  /monitoring-results?resultType=trial&scenarioId=R2-S03&timeRange=近7天
+PASS  [P9] 试算结果页(非正式)  试算标识=true
+PASS  [P9] 试算结果→试算详情  /monitoring-results/JR-TRIAL-20260802-0004?resultType=trial&scenarioId=R2-S03&timeRange=%E8%BF%917%E5%A4%A9&from=monitoring-results
+PASS  [P9] 试算详情(仅口径评审)  /monitoring-results/JR-TRIAL-20260802-0004?resultType=trial&scenarioId=R2-S03&timeRange=%E8%BF%917%E5%A4%A9&from=monitoring-results
+PASS  [P9] 试算详情→待核准口径  /rules-baselines?tab=candidate-rules&scenarioId=R2-S03&ruleId=CR-R2S03-001
+PASS  [P9] 控制台错误  0
+
+==== PATHS RESULT ====
+TOTAL STEPS: 61, FAILED: 0
