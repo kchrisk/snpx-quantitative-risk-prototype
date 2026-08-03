@@ -56,10 +56,12 @@ export function ResultDetailView() {
   const [followUpDone, setFollowUpDone] = useState(false)
 
   // 返回上下文：从不同来源进入时返回对应页面并保留来源筛选
+  // 从市场主体详情进入时返回具体主体详情页（主体追溯路径：主体详情→结果详情→返回主体详情）
+  const entityBackId = listParams.from === 'market-entities' ? view?.result?.entityId : undefined
   const backHref =
     listParams.from === 'dashboard' ? '/dashboard'
     : listParams.from === 'scenarios' ? '/scenarios'
-    : listParams.from === 'market-entities' ? '/market-entities'
+    : listParams.from === 'market-entities' ? (entityBackId ? `/market-entities/${entityBackId}` : '/market-entities')
     : listParams.from === 'data-operations' ? '/data-operations'
     : '/monitoring-results'
   const backSource =
@@ -100,7 +102,7 @@ export function ResultDetailView() {
   const backLabel =
     listParams.from === 'dashboard' ? '返回风险监测驾驶舱'
     : listParams.from === 'scenarios' ? '返回风险场景目录'
-    : listParams.from === 'market-entities' ? '返回重点主体监测'
+    : listParams.from === 'market-entities' ? (entityBackId ? '返回市场主体详情' : '返回重点主体监测')
     : listParams.from === 'data-operations' ? '返回数据运行监测'
     : view.isTrial ? '返回试算结果列表' : '返回正式结果列表'
 

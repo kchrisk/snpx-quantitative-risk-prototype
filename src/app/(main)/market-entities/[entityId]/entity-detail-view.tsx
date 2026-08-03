@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ContextBackLink } from '@/components/common/ContextBackLink'
 import { PrimaryNextAction } from '@/components/common/detail/PrimaryNextAction'
-import { parseListParams, updateParam, type ListParams } from '@/lib/search-params'
+import { parseListParams, updateParam, buildListQuery, type ListParams } from '@/lib/search-params'
 import { TIME_RANGES, type TimeRange } from '@/config/filter-options'
 import type { EntityRelationStatus } from '@/domains/types'
 import {
@@ -61,6 +61,14 @@ function formatShort(iso?: string): string {
   if (!iso) return '—'
   const d = iso.slice(5, 10).replace('-', '月').replace(/^0/, '')
   return `${d}日 ${iso.slice(11, 16)}`
+}
+
+// 从主体详情进入结果/线索详情时携带来源上下文，返回时回到主体详情对应页签
+function resultDetailHref(resultId: string, sourceTab: EntityTab, backTab: string): string {
+  return `/monitoring-results/${resultId}${buildListQuery({ from: 'market-entities', tab: sourceTab, backTab })}`
+}
+function clueDetailHref(clueId: string, sourceTab: EntityTab, backTab: string): string {
+  return `/clues/${clueId}${buildListQuery({ from: 'market-entities', tab: sourceTab, backTab })}`
 }
 
 const dataStatusColors: Record<string, string> = {
@@ -281,14 +289,14 @@ export function EntityDetailView() {
         <p className="text-xs text-gray-400 py-2 px-4">{TAB_DESCRIPTIONS[tab]}</p>
       </div>
 
-      {tab === 'overview' && <OverviewTab entityId={entity.id} range={range} onOpenTab={switchTab} />}
+      {tab === 'overview' && <OverviewTab entityId={entity.id} range={range} onOpenTab={switchTab} backTab={params.backTab ?? 'focus'} />}
       {tab === 'market-behavior' && <MarketBehaviorTab entityId={entity.id} range={range} />}
       {tab === 'monitoring' && (
-        <MonitoringTab entityId={entity.id} range={range} highlightId={highlightId} onClearHighlight={() => setInjectedHighlight(undefined)} />
+        <MonitoringTab entityId={entity.id} range={range} highlightId={highlightId} onClearHighlight={() => setInjectedHighlight(undefined)} backTab={params.backTab ?? 'focus'} />
       )}
-      {tab === 'clues' && <CluesTab entityId={entity.id} highlightId={highlightId} onClearHighlight={() => setInjectedHighlight(undefined)} />}
-      {tab === 'relationships' && <RelationshipsTab entityId={entity.id} />}
-      {tab === 'records' && <RecordsTab entityId={entity.id} />}
+      {tab === 'clues' && <CluesTab entityId={entity.id} highlightId={highlightId} onClearHighlight={() => setInjectedHighlight(undefined)} backTab={params.backTab ?? 'focus'} />}
+      {tab === 'relationships' && <RelationshipsTab entityId={entity.id} backTab={params.backTab ?? 'focus'} />}
+      {tab === 'records' && <RecordsTab entityId={entity.id} backTab={params.backTab ?? 'focus'} />}
     </div>
   )
 }
@@ -305,7 +313,7 @@ function MetricBlock({ label, value, tone = 'default' }: { label: string; value:
 // ============================================================
 // 主体概览页签
 // ============================================================
-function OverviewTab({ entityId, range, onOpenTab }: { entityId: string; range: TimeRange; onOpenTab: (t: EntityTab) => void }) {
+function OverviewTab({ entityId, range, onOpenTab, backTab }: { entityId: string; range: TimeRange; onOpenTab: (t: EntityTab) => void; backTab: string }) {
   const entity = getEntityById(entityId)!
   const profile = getEntityProfile(entityId, range)
   const distribution = getEntityScenarioDistribution(entityId, range)
@@ -403,7 +411,7 @@ function OverviewTab({ entityId, range, onOpenTab }: { entityId: string; range: 
           {activeClues.length > 0 ? (
             activeClues.map(c => (
               <div key={c.id} className="text-sm text-gray-700">
-                <Link href={`/clues/${c.id}`} className="text-blue-700 hover:underline font-medium">{c.id}</Link>
+                <Link href={clueDetailHref(c.id, 'overview', backTab)} className="text-blue-700 hover:underline font-medium">{c.id}</Link>
                 <span className="text-gray-400">｜{c.stage}</span>
                 <span className="text-gray-400">｜负责人 {c.assignee}</span>
                 <span className={c.deadlineStatus === '已超期' ? 'text-red-600' : c.deadlineStatus === '临期' ? 'text-orange-600' : 'text-gray-400'}>
@@ -647,7 +655,7 @@ function ChartBlock({ title, unit, summary, children }: { title: string; unit: s
 // ============================================================
 // 风险监测页签
 // ============================================================
-function MonitoringTab({ entityId, range, highlightId, onClearHighlight }: { entityId: string; range: TimeRange; highlightId?: string; onClearHighlight: () => void }) {
+function MonitoringTab({ entityId, range, highlightId, onClearHighlight, backTab }: { entityId: string; range: TimeRange; highlightId?: string; onClearHighlight: () => void; backTab: string }) {
   const [mode, setMode] = useState<'formal' | 'trial'>('formal')
   const distribution = getEntityScenarioDistribution(entityId, range)
   const persistenceFacts = getEntityPersistenceFacts(entityId, range)
@@ -769,7 +777,7 @@ function MonitoringTab({ entityId, range, highlightId, onClearHighlight }: { ent
                     </TableCell>
                     <TableCell className="text-xs">{r.destination}</TableCell>
                     <TableCell className="text-right">
-                      <Link href={`/monitoring-results/${r.id}?backTab=monitoring`} className="text-xs text-blue-600 hover:underline">
+                      <Link href={resultDetailHref(r.id, 'monitoring', backTab)} className="text-xs text-blue-600 hover:underline">
                         查看 ›
                       </Link>
                     </TableCell>
@@ -790,7 +798,7 @@ function MonitoringTab({ entityId, range, highlightId, onClearHighlight }: { ent
 // ============================================================
 // 异常行为线索页签
 // ============================================================
-function CluesTab({ entityId, highlightId, onClearHighlight }: { entityId: string; highlightId?: string; onClearHighlight: () => void }) {
+function CluesTab({ entityId, highlightId, onClearHighlight, backTab }: { entityId: string; highlightId?: string; onClearHighlight: () => void; backTab: string }) {
   const active = getClues({ entityId, tab: 'active' })
   const closed = getClues({ entityId, tab: 'closed' })
 
@@ -819,7 +827,7 @@ function CluesTab({ entityId, highlightId, onClearHighlight }: { entityId: strin
                 {active.map(c => (
                   <TableRow key={c.id} className={cn('hover:bg-gray-50', highlightId === c.id && 'bg-blue-50')}>
                     <TableCell>
-                      <Link href={`/clues/${c.id}`} className="text-xs font-medium text-blue-700 hover:underline block">{c.id}</Link>
+                      <Link href={clueDetailHref(c.id, 'clues', backTab)} className="text-xs font-medium text-blue-700 hover:underline block">{c.id}</Link>
                       <span className={cn('text-[10px]', c.deadlineStatus === '已超期' ? 'text-red-600' : c.deadlineStatus === '临期' ? 'text-orange-600' : 'text-gray-400')}>
                         {c.deadlineStatus}
                       </span>
@@ -863,7 +871,7 @@ function CluesTab({ entityId, highlightId, onClearHighlight }: { entityId: strin
                 {closed.map(c => (
                   <TableRow key={c.id}>
                     <TableCell>
-                      <Link href={`/clues/${c.id}`} className="text-xs font-medium text-blue-700 hover:underline block">{c.id}</Link>
+                      <Link href={clueDetailHref(c.id, 'clues', backTab)} className="text-xs font-medium text-blue-700 hover:underline block">{c.id}</Link>
                     </TableCell>
                     <TableCell className="text-xs">{formatDate(c.formationTime)}</TableCell>
                     <TableCell>
@@ -891,7 +899,7 @@ function CluesTab({ entityId, highlightId, onClearHighlight }: { entityId: strin
 // ============================================================
 // 关联关系页签
 // ============================================================
-function RelationshipsTab({ entityId }: { entityId: string }) {
+function RelationshipsTab({ entityId, backTab }: { entityId: string; backTab: string }) {
   const accounts = getEntityAccounts(entityId)
   const relations = getEntityRelations(entityId)
   const related = getRelatedEntities(entityId)
@@ -1063,7 +1071,7 @@ function RelationshipsTab({ entityId }: { entityId: string }) {
               <div className="col-span-2 text-xs text-gray-600">
                 关联风险监测结果：
                 {selectedRelation.associatedResultIds.map(id => (
-                  <Link key={id} href={`/monitoring-results/${id}`} className="text-blue-600 hover:underline ml-1">{id}</Link>
+                  <Link key={id} href={resultDetailHref(id, 'relationships', backTab)} className="text-blue-600 hover:underline ml-1">{id}</Link>
                 ))}
               </div>
             )}
@@ -1098,7 +1106,7 @@ function RelationshipsTab({ entityId }: { entityId: string }) {
 // ============================================================
 // 资料与记录页签
 // ============================================================
-function RecordsTab({ entityId }: { entityId: string }) {
+function RecordsTab({ entityId, backTab }: { entityId: string; backTab: string }) {
   const materials = getEntityMaterials(entityId)
   const importantRecords = getEntityImportantRecords(entityId)
 
@@ -1162,7 +1170,7 @@ function RecordsTab({ entityId }: { entityId: string }) {
                     <Badge className="text-[10px] bg-gray-100 text-gray-600 mr-2">{r.recordType}</Badge>
                     <span className="text-gray-700">{r.summary}</span>
                     {r.relatedId && (
-                      <Link href={r.recordType.includes('线索') ? `/clues/${r.relatedId}` : `/monitoring-results/${r.relatedId}`} className="text-blue-600 hover:underline ml-1 text-xs">
+                      <Link href={r.recordType.includes('线索') ? `/clues/${r.relatedId}` : resultDetailHref(r.relatedId, 'records', backTab)} className="text-blue-600 hover:underline ml-1 text-xs">
                         {r.relatedId}
                       </Link>
                     )}

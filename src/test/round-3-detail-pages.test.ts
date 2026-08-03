@@ -331,6 +331,31 @@ describe('主体详情：正式与试算分开，在办与已办结分开', () =
   })
 })
 
+describe('主体详情：从主体进入结果/线索时携带返回上下文', () => {
+  it('结果与线索链接携带 from=market-entities 与页签定位', () => {
+    const src = fs.readFileSync(path.resolve(ROOT, 'src/app/(main)/market-entities/[entityId]/entity-detail-view.tsx'), 'utf8')
+    // 结果详情链接携带来源上下文（主体追溯路径：主体详情→结果详情→返回主体详情）
+    expect(src).toContain("from: 'market-entities'")
+    expect(src).toContain("resultDetailHref(r.id, 'monitoring', backTab)")
+    expect(src).toContain("resultDetailHref(id, 'relationships', backTab)")
+    expect(src).toContain("resultDetailHref(r.relatedId, 'records', backTab)")
+    // 线索链接携带来源上下文
+    expect(src).toContain("clueDetailHref(c.id, 'overview', backTab)")
+    expect(src).toContain("clueDetailHref(c.id, 'clues', backTab)")
+    // 不残留裸链接（无来源上下文的结果/线索跳转）
+    expect(src).not.toContain('href={`/monitoring-results/${r.id}?backTab=monitoring`}')
+    expect(src).not.toContain('href={`/clues/${c.id}`}')
+  })
+
+  it('结果详情从主体进入时返回具体主体详情页', () => {
+    const src = fs.readFileSync(path.resolve(ROOT, 'src/app/(main)/monitoring-results/[resultId]/result-detail-view.tsx'), 'utf8')
+    // from=market-entities 且结果携带 entityId 时，返回链接指向具体主体详情
+    expect(src).toContain('const entityBackId = listParams.from === \'market-entities\' ? view?.result?.entityId : undefined')
+    expect(src).toContain('entityBackId ? `/market-entities/${entityBackId}` : \'/market-entities\'')
+    expect(src).toContain('entityBackId ? \'返回市场主体详情\' : \'返回重点主体监测\'')
+  })
+})
+
 // ============================================================
 // 五、跨详情页一致性
 // ============================================================
