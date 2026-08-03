@@ -19,13 +19,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ContextBackLink } from '@/components/common/ContextBackLink'
+import { PrimaryNextAction } from '@/components/common/detail/PrimaryNextAction'
 import { parseListParams, updateParam, type ListParams } from '@/lib/search-params'
 import { TIME_RANGES, type TimeRange } from '@/config/filter-options'
 import type { EntityRelationStatus } from '@/domains/types'
 import {
   getEntityById,
   getEntityProfile,
-  getEntityDerivedStats,
   getEntityScenarioDistribution,
   getResults,
   getClues,
@@ -38,6 +38,7 @@ import {
   getRelatedEntities,
   getEntityPersistenceFacts,
 } from '@/mocks/selectors'
+import { getEntityDetailView } from '@/mocks'
 import { cn } from '@/lib/utils'
 
 type EntityTab = 'overview' | 'market-behavior' | 'monitoring' | 'clues' | 'relationships' | 'records'
@@ -91,6 +92,15 @@ const attentionTone: Record<string, string> = {
   暂无: 'border-gray-200 bg-gray-50 text-gray-600',
 }
 
+const TAB_DESCRIPTIONS: Record<EntityTab, string> = {
+  overview: '查看主体身份、当前总体情况和近期重要事项',
+  'market-behavior': '查看申报、成交、访问等市场活动',
+  monitoring: '查看正式结果、试算结果和涉及场景',
+  clues: '查看线索核实、认定和处置情况',
+  relationships: '查看人员、账号、设备、网络和主体关系',
+  records: '查看主体材料和历史重要记录',
+}
+
 export function EntityDetailView() {
   const { entityId } = useParams<{ entityId: string }>()
   const router = useRouter()
@@ -133,9 +143,9 @@ export function EntityDetailView() {
 
   // Hooks 必须在条件返回之前无条件调用
   const profile = useMemo(() => (entity ? getEntityProfile(entity.id, range) : undefined), [entity, range])
-  const derived = useMemo(() => (entity ? getEntityDerivedStats(entity.id, range) : undefined), [entity, range])
+  const view = useMemo(() => (entity ? getEntityDetailView(entity.id, range) : undefined), [entity, range])
 
-  if (!entity || !profile || !derived) {
+  if (!entity || !profile || !view) {
     return (
       <div className="space-y-5">
         <ContextBackLink href={backHref} source={backSource} backParams={backParams} />
@@ -146,27 +156,33 @@ export function EntityDetailView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2 text-xs text-gray-400">
-        <ContextBackLink href={backHref} source={backSource} backParams={backParams} />
-        <span>›</span>
-        <span className="text-gray-600">{entity.name}</span>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-gray-400">
+          <ContextBackLink href={backHref} source={backSource} backParams={backParams} />
+          <span>›</span>
+          <span className="text-gray-600">{entity.name}</span>
+        </div>
+        <span className="text-xs text-gray-400">
+          来源：{backSource}
+          {params.timeRange ? `／${params.timeRange}` : ''}
+        </span>
       </div>
 
-      {/* 主体头部（所有页签共用） */}
+      {/* 主体身份区（所有页签共用） */}
       <div className="bg-white rounded-lg border p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-lg font-bold text-gray-900">{entity.name}</h1>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mt-1">
-              <span>{entity.type}</span>
-              <span>市场注册编号：{entity.registrationNumber}</span>
-              <span>统一社会信用代码：{entity.creditCode}</span>
+              <span>主体编号：{entity.id}</span>
+              <span>主体类型：{entity.type}</span>
+              <span>主要市场身份：{entity.markets.join('、') || '—'}</span>
               <span>注册地区：{entity.region}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 mt-1">
+              <span>市场注册编号：{entity.registrationNumber}</span>
               <span>首次注册：{entity.registrationDate}</span>
               <span>信息更新至：{formatDate(entity.infoUpdateTime)}</span>
-              <span>参与市场：{entity.markets.join('、') || '—'}</span>
             </div>
             {entity.nameHistory && entity.nameHistory.length > 0 && (
               <div className="text-xs text-gray-400 mt-1">
@@ -193,29 +209,49 @@ export function EntityDetailView() {
                 ))}
               </select>
             </div>
+            {view.primaryAction.href && (
+              <PrimaryNextAction
+                label={view.primaryAction.label}
+                href={view.primaryAction.href.startsWith('#') ? `/market-entities/${entity.id}?tab=market-behavior` : view.primaryAction.href}
+                tone={view.core.activeClueCount > 0 ? 'orange' : 'blue'}
+                className="mt-2"
+              />
+            )}
           </div>
         </div>
 
-        {/* 第一屏近期总体情况 */}
-        <div className="grid grid-cols-6 gap-3 mt-4">
-          <MetricBlock label="近7天交易活动" value={`${profile.recentTradeActivityCount}次`} />
-          <MetricBlock label="风险监测结果" value={`${profile.formalResult7d}条`} />
-          <MetricBlock label="涉及场景" value={`${derived.involvedScenarioCount}个`} />
-          <MetricBlock label="在办线索" value={`${derived.activeClueCount}条`} tone={derived.activeClueCount > 0 ? 'orange' : 'default'} />
-          <MetricBlock label="历史已办结线索" value={`${derived.historicalClueCount}条`} />
-          <MetricBlock label="最近市场活动" value={formatShort(profile.lastTradeTime)} />
+        {/* 当前关注摘要（客观事实，不构成评级） */}
+        <div className="mt-4 bg-blue-50 border border-blue-100 rounded p-3">
+          <p className="text-xs font-medium text-blue-800">当前关注摘要</p>
+          <p className="text-sm text-blue-900 mt-0.5">{view.attentionSummary}</p>
+          <p className="text-xs text-blue-700 mt-1">以上为近期监测和办理事实，不代表主体风险评级或异常行为认定。</p>
         </div>
 
+        {/* 第一屏核心数字（5项，时间口径清楚） */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4">
+          <MetricBlock label={`近${range === '近30天' ? 30 : 7}天市场活动`} value={`${profile.recentTradeActivityCount}次`} />
+          <MetricBlock label="近期正式结果" value={`${view.core.recentFormalResults}条`} />
+          <MetricBlock label="达到线索条件" value={`${view.core.reachConditionCount}条`} tone={view.core.reachConditionCount > 0 ? 'orange' : 'default'} />
+          <MetricBlock label="在办线索" value={`${view.core.activeClueCount}条`} tone={view.core.activeClueCount > 0 ? 'orange' : 'default'} />
+          <MetricBlock label="涉及风险场景" value={`${view.core.involvedScenarioCount}个`} />
+        </div>
+        {view.core.trialCount > 0 && (
+          <p className="text-xs text-purple-700 mt-2">另有 {view.core.trialCount} 条试算结果，不进入正式统计。</p>
+        )}
+        {view.core.overdueClueCount > 0 && (
+          <p className="text-xs text-red-600 mt-1">其中 {view.core.overdueClueCount} 条在办线索已超期。</p>
+        )}
+
         {/* 当前最重要事项 */}
-        {profile.topAttention && (
-          <div className={cn('mt-3 border rounded p-3', attentionTone[profile.topAttention.type] ?? 'border-gray-200 bg-gray-50')}>
+        {view.topAttention && (
+          <div className={cn('mt-3 border rounded p-3', attentionTone[view.topAttention.type] ?? 'border-gray-200 bg-gray-50')}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <span className="text-sm font-medium">当前需要关注</span>
-                <p className="text-xs mt-0.5">{profile.topAttention.text}</p>
+                <span className="text-sm font-medium">当前最重要事项</span>
+                <p className="text-xs mt-0.5">{view.topAttention.text}</p>
               </div>
-              {profile.topAttention.linkHref ? (
-                <Link href={profile.topAttention.linkHref} className="text-xs text-blue-700 hover:underline shrink-0">
+              {view.topAttention.linkHref ? (
+                <Link href={view.topAttention.linkHref} className="text-xs text-blue-700 hover:underline shrink-0">
                   查看详情 →
                 </Link>
               ) : (
@@ -227,19 +263,22 @@ export function EntityDetailView() {
       </div>
 
       {/* 页签（URL 保存） */}
-      <div className="flex gap-0 border-b">
-        {TABS.map(t => (
-          <button
-            key={t.key}
-            onClick={() => switchTab(t.key)}
-            className={cn(
-              'px-4 py-2 text-sm border-b-2',
-              tab === t.key ? 'border-blue-600 text-blue-600 font-medium' : 'border-transparent text-gray-500',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="border-b">
+        <div className="flex gap-0 border-b">
+          {TABS.map(t => (
+            <button
+              key={t.key}
+              onClick={() => switchTab(t.key)}
+              className={cn(
+                'px-4 py-2 text-sm border-b-2',
+                tab === t.key ? 'border-blue-600 text-blue-600 font-medium' : 'border-transparent text-gray-500',
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-400 py-2 px-4">{TAB_DESCRIPTIONS[tab]}</p>
       </div>
 
       {tab === 'overview' && <OverviewTab entityId={entity.id} range={range} onOpenTab={switchTab} />}
