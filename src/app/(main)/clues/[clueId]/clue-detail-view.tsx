@@ -199,6 +199,11 @@ export function ClueDetailView() {
         </div>
 
         <p className="text-xs text-gray-400 mt-3">监测等级或场景阶段与认定结果相互独立，不代表认定结论。</p>
+        {c.stage !== '已办结' && (
+          <p className="text-xs text-blue-600 mt-1">
+            当前阶段为【{c.stage}】，请在下方【{c.stage === '待核实' || c.stage === '核实中' ? '事实核实' : c.stage === '待认定' ? '认定记录' : c.stage === '已认定待处置' || c.stage === '处置中' ? '分类处置' : '事实核实'}】区域继续办理。
+          </p>
+        )}
       </div>
 
       {/* 办理进度 */}

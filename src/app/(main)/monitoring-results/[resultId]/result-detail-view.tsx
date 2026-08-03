@@ -279,7 +279,7 @@ export function ResultDetailView() {
             <li>相关记录是否均属有效申报/访问且可追溯</li>
             {isTrial && <li className="text-purple-700">候选参数与正式阈值的差异仅用于业务评审</li>}
           </ul>
-          <p className="text-xs text-gray-400 mt-2">以上事项由异常行为线索详情页组织核实，本页不作出认定结论。</p>
+          <p className="text-xs text-gray-400 mt-2">以上事项将在异常行为线索的核实阶段由业务人员逐项确认。本页仅展示风险监测发现的事实，不作出认定结论。</p>
         </CardContent>
       </Card>
 
