@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { X } from 'lucide-react'
+import { X, Database } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -23,7 +23,7 @@ import {
 import type { MonitoringDataRecord } from '@/domains/types'
 import { cn } from '@/lib/utils'
 
-type CategorySlug = 'accounts' | 'submission' | 'trade' | 'access' | 'reference'
+type CategorySlug = 'accounts' | 'submission' | 'trade' | 'settlement' | 'access' | 'reference'
 
 function categoryForScenario(scenarioId?: string): CategorySlug {
   if (!scenarioId) return 'submission'
@@ -106,6 +106,7 @@ const CATEGORY_COLUMNS: Record<CategorySlug, string[]> = {
   accounts: ['operationTime', 'operationType', 'entityName', 'sourceSystem', 'businessStatus', 'dataQuality'],
   submission: ['operationTime', 'operationType', 'tradeActivity', 'timeSlot', 'direction', 'price', 'quantity', 'operationAccount', 'businessStatus'],
   trade: ['operationTime', 'entityName', 'counterpartyName', 'tradeActivity', 'direction', 'price', 'quantity', 'businessStatus'],
+  settlement: ['operationTime', 'entityName', 'tradeActivity', 'price', 'quantity', 'businessStatus', 'dataQuality'],
   access: ['operationTime', 'entityName', 'operationAccount', 'interface', 'businessStatus', 'device', 'network', 'authorizedTask'],
   reference: ['operationTime', 'refType', 'detailSummary', 'sourceSystem', 'businessStatus', 'dataQuality', 'version'],
 }
@@ -161,7 +162,7 @@ export function MonitoringDataView() {
   }
 
   const switchCategory = (slug: string) => {
-    setParam('category', slug === 'submission' ? slug : slug)
+    setParam('category', slug)
   }
 
   // 记录查询
@@ -242,7 +243,61 @@ export function MonitoringDataView() {
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold text-gray-900">监测数据</h1>
-        <p className="text-sm text-gray-500 mt-0.5">查询风险监测使用的主体、申报、成交、出清和访问记录</p>
+        <p className="text-sm text-gray-500 mt-0.5">查询风险监测和线索核实使用的业务记录</p>
+      </div>
+
+      {/* 来源上下文 */}
+      {(sourceResult || sourceClue || sourceEntity) && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-800 space-y-1">
+          {sourceResult && (
+            <>
+              <p className="font-medium">当前查询来源：风险监测结果 {sourceResult.id}</p>
+              <p className="text-xs text-blue-700">
+                已自动带入：监测对象 {sourceResult.monitorObject}｜场景 {sourceResult.scenarioId}｜
+                形成时间 {sourceResult.formationTime.slice(0, 10)}
+              </p>
+            </>
+          )}
+          {sourceClue && (
+            <>
+              <p className="font-medium">当前查询来源：异常行为线索 {sourceClue.id}</p>
+              <p className="text-xs text-blue-700">
+                已自动带入：主体 {sourceClue.entityName}｜场景 {sourceClue.scenarioId}｜
+                当前阶段 {sourceClue.stage}
+              </p>
+            </>
+          )}
+          {sourceEntity && !sourceResult && !sourceClue && (
+            <>
+              <p className="font-medium">当前查询来源：市场主体 {sourceEntity.name}</p>
+              <p className="text-xs text-blue-700">已自动带入主体筛选条件</p>
+            </>
+          )}
+          <div className="flex items-center gap-3 pt-1">
+            <Link href={backHref} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
+              ← 返回{backLabel.replace('返回', '')}
+            </Link>
+            <button
+              onClick={() => {
+                const q = new URLSearchParams(searchParams)
+                for (const k of ['resultId', 'clueId', 'entityId', 'backTab']) q.delete(k)
+                const s = q.toString()
+                router.replace(`/monitoring-data${s ? `?${s}` : ''}`, { scroll: false })
+              }}
+              className="text-xs text-blue-500 hover:underline"
+            >
+              清除来源条件，继续查询
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 数据更新提示 */}
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-gray-400">数据更新至 2026年8月2日 18:00{category === 'settlement' ? '' : ''}</p>
+        {category !== 'settlement' && records.length > 0 && (
+          <p className="text-xs text-gray-500">当前查询到 {records.length} 条{categoryLabel}相关记录</p>
+        )}
       </div>
 
       {/* 数据分类页签 */}
@@ -269,17 +324,29 @@ export function MonitoringDataView() {
         </div>
       </div>
 
-      {/* 来源上下文 */}
-      {(sourceResult || sourceClue || sourceEntity) && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 text-sm text-blue-800 flex items-center gap-2">
-          <span>查询来源：{backLabel.replace('返回', '')}</span>
-          <Link href={backHref} className="ml-auto inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
-            <X className="h-3 w-3" /> 清除来源并返回
-          </Link>
-        </div>
+      {/* 结算数据：数据能力缺口 */}
+      {category === 'settlement' && (
+        <Card>
+          <CardContent className="py-8">
+            <div className="text-center space-y-4">
+              <Database className="h-10 w-10 text-gray-300 mx-auto" />
+              <div>
+                <p className="text-base font-medium text-gray-700">当前原型尚未接入结算数据，本页暂不提供结算数据查询。</p>
+                <div className="mt-4 text-sm text-gray-600 space-y-1 max-w-lg mx-auto text-left bg-gray-50 rounded-lg p-4">
+                  <p><span className="font-medium">当前已接入的数据范围：</span>主体与账号、交易申报、成交与出清、系统访问、市场运行参考。</p>
+                  <p><span className="font-medium">结算数据未来可能支持的业务场景：</span>成交与结算一致性核实、损失额或收益影响估算、异常成交场景证据补充。</p>
+                  <p><span className="font-medium">当前缺口不影响：</span>已实现的交易申报、成交与出清及系统访问查询功能。</p>
+                </div>
+              </div>
+              <p className="text-xs text-gray-400">结算数据能力为数据缺口，不纳入本次已实现范围。</p>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
-      {/* 查询条件 */}
+      {/* 非结算数据分类的正常查询 */}
+      {category !== 'settlement' && (
+      <>
       <Card>
         <CardHeader className="pb-2">
           <CategoryFilter
@@ -290,11 +357,6 @@ export function MonitoringDataView() {
           />
         </CardHeader>
         <CardContent>
-          <p className="text-xs text-gray-500 mb-2">
-            共找到 {records.length} 条{categoryLabel}相关记录
-            {sourceResult ? `（其中 ${highlightIds.size} 条被当前风险监测结果使用）` : ''}
-            {sourceClue ? `（其中 ${highlightIds.size} 条为当前线索的证据记录）` : ''}
-          </p>
           <Table>
             <TableHeader>
               <TableRow>
@@ -308,8 +370,17 @@ export function MonitoringDataView() {
             <TableBody>
               {records.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={CATEGORY_COLUMNS[category].length + 2} className="text-center text-sm text-gray-500 py-6">
-                    当前查询条件下未找到相关业务记录。可能是查询条件不正确、数据尚未同步或暂无该类型记录。
+                  <TableCell colSpan={CATEGORY_COLUMNS[category].length + 2} className="text-center text-sm text-gray-500 py-8">
+                    <div className="space-y-1">
+                      {sourceResult || sourceClue ? (
+                        <p>当前来源对象在该分类下未找到直接关联的业务记录。</p>
+                      ) : params.keyword || params.entityId ? (
+                        <p>当前条件下未找到相关业务记录。</p>
+                      ) : (
+                        <p>当前时间范围内暂无该分类的业务记录。</p>
+                      )}
+                      <p className="text-xs text-gray-400">可尝试清除筛选、扩大时间范围或切换数据分类。</p>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -455,6 +526,8 @@ export function MonitoringDataView() {
         timeRange={timeRange}
         filterSummary={params.keyword ?? ''}
       />
+      </>
+      )}
     </div>
   )
 }

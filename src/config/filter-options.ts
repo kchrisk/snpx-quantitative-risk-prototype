@@ -143,11 +143,12 @@ export const ENTITY_SORTS = [
   { value: 'scenarioCount', label: '涉及场景数量' },
 ] as const
 
-/** P06 监测数据五个分类：slug 用于 URL，label 用于展示与查询 */
+/** P06 监测数据六个分类：slug 用于 URL，label 用于展示与查询；结算数据为数据能力缺口 */
 export const MONITORING_DATA_CATEGORIES = [
   { slug: 'accounts', label: '主体与账号' },
   { slug: 'submission', label: '交易申报' },
   { slug: 'trade', label: '成交与出清' },
+  { slug: 'settlement', label: '结算数据' },
   { slug: 'access', label: '系统访问' },
   { slug: 'reference', label: '市场运行参考' },
 ] as const
