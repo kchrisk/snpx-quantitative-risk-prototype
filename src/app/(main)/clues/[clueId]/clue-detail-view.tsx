@@ -1,13 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ExternalLink, AlertTriangle, ClipboardCheck, FileCheck2 } from 'lucide-react'
 import { ContextBackLink } from '@/components/common/ContextBackLink'
-import { parseListParams } from '@/lib/search-params'
+import { parseListParams, type ListParams } from '@/lib/search-params'
 import { getClueById } from '@/mocks/selectors'
 import { getCluePhaseStatuses, canEnterRecognition, getRecognitionReadiness } from '@/lib/clue-progress'
 import type { AbnormalBehaviorClue } from '@/domains/types'
@@ -54,6 +54,13 @@ export function ClueDetailView() {
   const [progressOpen, setProgressOpen] = useState(false)
   const [recognitionOpen, setRecognitionOpen] = useState(false)
   const [disposalOpen, setDisposalOpen] = useState(false)
+
+  // 从预警处置等新入口进入时，定位到线索详情对应区域
+  useEffect(() => {
+    if (!listParams.section) return
+    const el = document.getElementById(`clue-section-${listParams.section}`)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [listParams.section])
 
   if (!original) {
     return (
@@ -121,9 +128,20 @@ export function ClueDetailView() {
     setTimeline(prev => [...prev, { time: '8月2日 演示操作', event }])
   }
 
+  // 从预警处置 / 业务办理看板进入时，返回来源页面并保留来源页签
+  const fromWarning = listParams.from === 'warning-disposition'
+  const fromTaskBoard = listParams.from === 'task-board'
+  const backHref = fromWarning ? '/warning-disposition' : fromTaskBoard ? '/task-board' : '/clues'
+  const backParams: Partial<ListParams> | undefined = fromWarning
+    ? { tab: (listParams.backTab as ListParams['tab']) ?? 'warnings' }
+    : fromTaskBoard
+      ? undefined
+      : listParams
+  const backSource = fromWarning ? '预警处置' : fromTaskBoard ? '业务办理看板' : '异常行为线索列表'
+
   return (
     <div className="space-y-5">
-      <ContextBackLink href="/clues" source="异常行为线索列表" backParams={listParams} />
+      <ContextBackLink href={backHref} source={backSource} backParams={backParams} />
 
       {/* 来源数据更新提示 */}
       {c.dataUpdateNotice && (
@@ -314,7 +332,7 @@ export function ClueDetailView() {
       </Card>
 
       {/* 异常行为认定 */}
-      <Card>
+      <Card id="clue-section-recognition">
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">异常行为认定</CardTitle>
@@ -332,12 +350,12 @@ export function ClueDetailView() {
         <CardContent>
           {recognized || notRecognized || undecided || recognitionRecord ? (
             <div className="space-y-2 text-sm text-gray-600">
-              <p>
-                认定结果：
+              <div>
+                <span>认定结果：</span>
                 <Badge className={`ml-1 text-[10px] ${recognized ? 'bg-red-100 text-red-800' : notRecognized ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
                   {recognitionResult}
                 </Badge>
-              </p>
+              </div>
               {(recognitionRecord ?? c.recognition) && (
                 <p className="text-xs text-gray-500">
                   依据：{recognitionRecord?.basis ?? c.recognition?.basis}｜人员：{recognitionRecord?.personnel ?? c.recognition?.personnel}｜日期：{recognitionRecord?.date ?? c.recognition?.date}
@@ -373,7 +391,7 @@ export function ClueDetailView() {
       </Card>
 
       {/* 分类处置 */}
-      <Card>
+      <Card id="clue-section-disposal">
         <CardHeader><CardTitle className="text-base">分类处置</CardTitle></CardHeader>
         <CardContent>
           {notRecognized ? (
@@ -420,7 +438,7 @@ export function ClueDetailView() {
       </Card>
 
       {/* 全过程记录 */}
-      <Card>
+      <Card id="clue-section-archive">
         <CardHeader><CardTitle className="text-base">全过程记录</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">

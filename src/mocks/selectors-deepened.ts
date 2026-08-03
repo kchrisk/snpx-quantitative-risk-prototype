@@ -8,6 +8,8 @@ import type {
   BusinessTerm,
   CaseExperience,
   AbnormalBehaviorClue,
+  ClueStage,
+  RiskDomain,
 } from '@/domains/types'
 import type { TimeRange } from '@/config/filter-options'
 import { dataIssues } from './fixtures/data-issues'
@@ -899,4 +901,213 @@ function resolveCluePriorityReason(c: AbnormalBehaviorClue): string {
 
 function formatDisplayTime(iso: string): string {
   return iso.replace('T', ' ').replace('+08:00', '').slice(0, 16)
+}
+
+// ============================================================
+// 业务办理看板 / 预警处置 — 从线索集合派生的视图选择器（第一轮新增）
+// 只筛选和聚合现有 clues 数据，不创建新对象、不写回 Mock。
+// 正式预警等级仅统计规则正式定义一般/严重的线索，
+// 不把首次发现、重复发生、提示函后再次发生、待专业影响核查换算成等级。
+// ============================================================
+
+/** 是否为规则正式定义一般/严重等级的线索 */
+function hasFormalWarningLevel(c: AbnormalBehaviorClue): boolean {
+  return c.monitoringLevel === '一般' || c.monitoringLevel === '严重'
+}
+
+/** 是否处于正式分类处置阶段 */
+function isDisposalStage(c: AbnormalBehaviorClue): boolean {
+  return c.stage === '已认定待处置' || c.stage === '处置中'
+}
+
+/** 线索优先办理原因（业务语言，与办理阶段、等级、期限相互独立） */
+export function getCluePriorityReason(c: AbnormalBehaviorClue): string {
+  if (c.deadlineStatus === '已超期') return '已超期，需优先办理'
+  if (c.deadlineStatus === '临期') return '即将到期'
+  if (c.dataUpdateNotice) return '来源数据更新，待重新核实'
+  if (c.monitoringLevel === '严重') return '正式严重预警'
+  if (c.stage === '待认定') return '已完成主要事实核实，待认定'
+  if (c.stage === '已认定待处置') return '已认定，待分类处置'
+  if (c.stage === '处置中') return '处置执行中'
+  if (c.source === '监管转办') return '监管转办来源'
+  return '在办事项'
+}
+
+/** 业务办理看板优先顺序：超期 → 临期 → 数据更新待复核 → 严重预警 → 待认定 → 已认定待处置 → 其他 */
+function taskBoardPriorityScore(c: AbnormalBehaviorClue): number {
+  if (c.deadlineStatus === '已超期') return 0
+  if (c.deadlineStatus === '临期') return 1
+  if (c.dataUpdateNotice) return 2
+  if (c.monitoringLevel === '严重') return 3
+  if (c.stage === '待认定') return 4
+  if (c.stage === '已认定待处置') return 5
+  return 6
+}
+
+export interface TaskBoardStats {
+  /** 在办线索（排除已办结） */
+  inProgressCount: number
+  /** 待核实 */
+  pendingVerifyCount: number
+  /** 核实中 */
+  inVerificationCount: number
+  /** 事实核实（待核实 + 核实中） */
+  verifyingCount: number
+  /** 待认定 */
+  pendingRecognitionCount: number
+  /** 预警与处置（正式等级或进入处置阶段，同一线索只计一次） */
+  warningDisposalCount: number
+  /** 已认定待处置 */
+  pendingDisposalCount: number
+  /** 处置中 */
+  inDisposalCount: number
+}
+
+/** 业务办理看板顶部统计：全部从当前线索集合实时派生 */
+export function getTaskBoardStats(): TaskBoardStats {
+  const active = clues.filter(c => c.stage !== '已办结')
+  const pendingVerify = active.filter(c => c.stage === '待核实').length
+  const inVerification = active.filter(c => c.stage === '核实中').length
+  return {
+    inProgressCount: active.length,
+    pendingVerifyCount: pendingVerify,
+    inVerificationCount: inVerification,
+    verifyingCount: pendingVerify + inVerification,
+    pendingRecognitionCount: active.filter(c => c.stage === '待认定').length,
+    warningDisposalCount: active.filter(c => hasFormalWarningLevel(c) || isDisposalStage(c)).length,
+    pendingDisposalCount: active.filter(c => c.stage === '已认定待处置').length,
+    inDisposalCount: active.filter(c => c.stage === '处置中').length,
+  }
+}
+
+/** 优先办理事项：按已批准业务顺序派生，最多返回 limit 条 */
+export function getPriorityTaskItems(limit = 5): AbnormalBehaviorClue[] {
+  return clues
+    .filter(c => c.stage !== '已办结')
+    .sort((a, b) => {
+      const scoreDiff = taskBoardPriorityScore(a) - taskBoardPriorityScore(b)
+      if (scoreDiff !== 0) return scoreDiff
+      return b.formationTime.localeCompare(a.formationTime)
+    })
+    .slice(0, limit)
+}
+
+/** 办理阶段分布（在办存量） */
+export function getStageDistribution(): { stage: ClueStage; count: number }[] {
+  const order: ClueStage[] = ['待核实', '核实中', '待认定', '已认定待处置', '处置中']
+  return order
+    .map(stage => ({ stage, count: clues.filter(c => c.stage === stage && c.stage !== '已办结').length }))
+    .filter(x => x.count > 0)
+}
+
+/** 办理期限分布（在办存量） */
+export function getDeadlineBreakdown(): { normal: number; nearing: number; overdue: number } {
+  const active = clues.filter(c => c.stage !== '已办结')
+  return {
+    normal: active.filter(c => c.deadlineStatus === '正常').length,
+    nearing: active.filter(c => c.deadlineStatus === '临期').length,
+    overdue: active.filter(c => c.deadlineStatus === '已超期').length,
+  }
+}
+
+/** 因来源数据更新待重新核实的在办线索数 */
+export function getReverifyClueCount(): number {
+  return clues.filter(c => c.stage !== '已办结' && c.dataUpdateNotice).length
+}
+
+export interface WarningDispositionStats {
+  /** 在办预警事项（一般/严重且未办结） */
+  activeWarningCount: number
+  /** 严重预警 */
+  severeCount: number
+  /** 一般预警 */
+  generalCount: number
+  /** 已认定待处置 */
+  pendingDisposalCount: number
+  /** 处置执行中 */
+  inDisposalCount: number
+}
+
+/** 预警处置顶部统计：只展示现有数据可可靠支持的数字 */
+export function getWarningDispositionStats(): WarningDispositionStats {
+  const active = clues.filter(c => c.stage !== '已办结')
+  const warning = active.filter(hasFormalWarningLevel)
+  return {
+    activeWarningCount: warning.length,
+    severeCount: warning.filter(c => c.monitoringLevel === '严重').length,
+    generalCount: warning.filter(c => c.monitoringLevel === '一般').length,
+    pendingDisposalCount: active.filter(c => c.stage === '已认定待处置').length,
+    inDisposalCount: active.filter(c => c.stage === '处置中' || (c.disposal != null && ['待执行', '执行中', '待验证'].includes(c.disposal.status))).length,
+  }
+}
+
+/** 预警事项：正式一般/严重等级且未办结的在办线索 */
+export function getWarningItems(): AbnormalBehaviorClue[] {
+  return sortCluesByUrgency(clues.filter(c => c.stage !== '已办结' && hasFormalWarningLevel(c)))
+}
+
+/** 处置事项：已认定为异常行为且进入正式分类处置阶段 */
+export function getDisposalItems(): AbnormalBehaviorClue[] {
+  return sortCluesByUrgency(
+    clues.filter(
+      c =>
+        c.stage !== '已办结' &&
+        c.recognitionResult === '认定为异常行为' &&
+        c.disposal != null &&
+        isDisposalStage(c),
+    ),
+  )
+}
+
+/** 已完成事项：已办结且认定为异常行为的分类处置记录 */
+export function getCompletedDisposalItems(): AbnormalBehaviorClue[] {
+  return clues
+    .filter(c => c.stage === '已办结' && c.recognitionResult === '认定为异常行为' && c.disposal != null)
+    .sort((a, b) => b.formationTime.localeCompare(a.formationTime))
+}
+
+/** 临时系统保护措施（仅已登记事实，不混入正式分类处置） */
+export function getTempProtectionClues(): AbnormalBehaviorClue[] {
+  return clues.filter(c => c.tempProtection != null)
+}
+
+// ============================================================
+// 监管资料与案例档案 — 场景设计档案聚合视图（第一轮新增）
+// 只聚合现有场景、正式规则、候选口径、比较参考、监管制度、案例数据，
+// 不创建第二套场景，不新增档案状态字段。
+// ============================================================
+
+export interface ScenarioArchiveView {
+  scenarioId: string
+  scenarioName: string
+  riskDomain: RiskDomain
+  monitorTarget: string
+  ruleStatus: string
+  runStatus: string
+  description: string
+  dataUpdateTime: string
+  formalRuleCount: number
+  candidateRuleCount: number
+  comparisonRefCount: number
+  documentCount: number
+  caseCount: number
+}
+
+/** 场景设计档案最小聚合：为每个场景汇总已具备的规则、基线与资料关系 */
+export function getScenarioArchiveView(): ScenarioArchiveView[] {
+  return scenarios.map(s => ({
+    scenarioId: s.id,
+    scenarioName: s.name,
+    riskDomain: s.riskDomain,
+    monitorTarget: s.monitorTarget,
+    ruleStatus: s.ruleStatus,
+    runStatus: s.runStatus,
+    description: s.description,
+    dataUpdateTime: s.dataUpdateTime,
+    formalRuleCount: formalRules.filter(r => r.scenarioId === s.id).length,
+    candidateRuleCount: candidateRules.filter(r => r.scenarioId === s.id).length,
+    comparisonRefCount: comparisonRefs.filter(r => r.scenarioId === s.id).length,
+    documentCount: regulatoryDocuments.filter(d => d.scenarioIds.includes(s.id)).length,
+    caseCount: caseExperiences.filter(c => c.scenarioId === s.id).length,
+  }))
 }

@@ -74,6 +74,18 @@ export {
   resolveRuleForResult,
   getKnowledgeStats,
   getDashboardView,
+  getTaskBoardStats,
+  getPriorityTaskItems,
+  getStageDistribution,
+  getDeadlineBreakdown,
+  getReverifyClueCount,
+  getCluePriorityReason,
+  getWarningDispositionStats,
+  getWarningItems,
+  getDisposalItems,
+  getCompletedDisposalItems,
+  getTempProtectionClues,
+  getScenarioArchiveView,
 } from './selectors-deepened'
 
 export type {
