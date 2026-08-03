@@ -48,10 +48,14 @@ export function ResultDetailView() {
   const comparisonRefs = useMemo(() => (result ? getComparisonRefs(result.scenarioId) : []), [result])
   const isTrial = result?.resultNature === '试算结果'
 
+  // 返回上下文：从不同来源进入时返回对应页面并保留筛选
+  const backHref = listParams.from === 'dashboard' ? '/dashboard' : listParams.from === 'scenarios' ? '/scenarios' : '/monitoring-results'
+  const backSource = listParams.from === 'dashboard' ? '风险监测驾驶舱' : listParams.from === 'scenarios' ? '风险场景目录' : '风险监测结果'
+
   if (!result || !scenario) {
     return (
       <div className="p-6">
-        <ContextBackLink href="/monitoring-results" source="风险监测结果列表" backParams={listParams} />
+        <ContextBackLink href={backHref} source={backSource} backParams={listParams} />
         <div className="mt-6 bg-white rounded-lg border p-8 text-center text-sm text-gray-500">
           未找到该风险监测结果（{resultId}）。
         </div>
@@ -95,10 +99,10 @@ export function ResultDetailView() {
   return (
     <div className="space-y-5">
       <ContextBackLink
-        href="/monitoring-results"
-        source="风险监测结果列表"
+        href={backHref}
+        source={backSource}
         backParams={listParams}
-        label={isTrial ? '返回试算结果列表' : '返回正式结果列表'}
+        label={listParams.from === 'dashboard' ? '返回风险监测驾驶舱' : listParams.from === 'scenarios' ? '返回风险场景目录' : isTrial ? '返回试算结果列表' : '返回正式结果列表'}
       />
 
       {/* 第一屏：结果概览 */}

@@ -3,19 +3,13 @@
 import { useCallback, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ArrowRight, ChevronRight } from 'lucide-react'
-import { parseListParams, updateParam, buildListQuery } from '@/lib/search-params'
-import { RISK_DOMAINS, RULE_STATUSES, RUN_STATUSES, TIME_RANGES, SCENARIO_SORTS, getTimeRangeBounds } from '@/config/filter-options'
-import {
-  getScenarios,
-  sortScenariosByPriority,
-  getScenarioStats,
-  getResults,
-  getClues,
-} from '@/mocks/selectors'
+import { parseListParams, updateParam, detailHrefWithContext } from '@/lib/search-params'
+import { RULE_STATUSES, RUN_STATUSES } from '@/config/filter-options'
+import { RISK_CATEGORIES, RISK_CATEGORY_LABELS } from '@/config/risk-categories'
+import { getScenarioDirectoryRows, sortScenariosForDirectory, getScenarioDirectorySummary } from '@/mocks'
+import { StatusBanner } from '@/components/common/StatusBanner'
 
 const runStatusColors: Record<string, string> = {
   正常: 'bg-green-100 text-green-800',
@@ -28,13 +22,17 @@ const ruleStatusColors: Record<string, string> = {
   未启用: 'bg-gray-100 text-gray-600',
 }
 
+const DOMAIN_TABS = [
+  { value: '', label: '全部场景' },
+  { value: '交易申报与达成', label: 'R2 交易申报与达成' },
+  { value: '成交与出清', label: 'R3 成交与出清' },
+  { value: '技术访问与系统安全', label: 'R6 技术访问与系统安全' },
+]
+
 export function ScenariosView() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const params = useMemo(() => parseListParams(searchParams), [searchParams])
-
-  const timeRange = params.timeRange ?? '近7天'
-  const bounds = getTimeRangeBounds(timeRange)
 
   const setParam = useCallback(
     (key: string, value?: string | null) => {
@@ -43,264 +41,252 @@ export function ScenariosView() {
     [router, searchParams],
   )
 
-  const filter = {
-    riskDomain: params.riskDomain,
-    runStatus: params.operationStatus,
-    ruleStatus: params.ruleStatus,
-    keyword: params.keyword,
-  }
-  const baseScenarios = getScenarios(filter)
-  const stats = getScenarioStats(filter)
+  const category = RISK_CATEGORY_LABELS.includes(params.category ?? '') ? params.category : undefined
 
-  // 每个场景的正式/试算结果数与在办线索数
-  const scenarioCounts = useMemo(() => {
-    const map = new Map<string, { formal: number; trial: number; activeClues: number }>()
-    for (const s of baseScenarios) {
-      map.set(s.id, {
-        formal: getResults({ scenarioId: s.id, resultNature: '正式结果', dateFrom: bounds.from, dateTo: bounds.to }).length,
-        trial: getResults({ scenarioId: s.id, resultNature: '试算结果', dateFrom: bounds.from, dateTo: bounds.to }).length,
-        activeClues: getClues({ scenarioId: s.id, tab: 'active' }).length,
-      })
-    }
-    return map
-  }, [baseScenarios, bounds.from, bounds.to])
+  const rows = useMemo(
+    () =>
+      sortScenariosForDirectory(
+        getScenarioDirectoryRows({
+          ruleStatus: params.ruleStatus,
+          runStatus: params.operationStatus,
+          riskDomain: params.riskDomain || undefined,
+          category,
+          keyword: params.keyword,
+        }),
+      ),
+    [params.ruleStatus, params.operationStatus, params.riskDomain, category, params.keyword],
+  )
 
-  const sorted = useMemo(() => {
-    const list = [...baseScenarios]
-    if (params.sort === 'domain') {
-      list.sort((a, b) => a.riskDomain.localeCompare(b.riskDomain) || a.id.localeCompare(b.id))
-    } else if (params.sort === 'name') {
-      list.sort((a, b) => a.name.localeCompare(b.name))
-    } else {
-      return sortScenariosByPriority(list)
-    }
-    return list
-  }, [baseScenarios, params.sort])
+  const summary = getScenarioDirectorySummary()
+  const affectedCount = summary.affectedCount
 
-  const affectedCount = stats.affected + stats.unmonitorable
+  const activeFilterTags = [
+    ...(params.ruleStatus ? [{ key: 'ruleStatus', label: `规则状态：${params.ruleStatus}` }] : []),
+    ...(params.operationStatus ? [{ key: 'operationStatus', label: `运行状态：${params.operationStatus}` }] : []),
+    ...(category ? [{ key: 'category', label: `业务分类：${category}` }] : []),
+    ...(params.keyword ? [{ key: 'keyword', label: `关键词：${params.keyword}` }] : []),
+  ]
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-gray-900">风险监测场景</h1>
-        <p className="text-sm text-gray-500 mt-0.5">了解系统监测什么，以及各场景当前是否正常运行</p>
+        <h1 className="text-xl font-bold text-gray-900">风险场景目录</h1>
+        <p className="text-sm text-gray-500 mt-0.5">查看一期风险监测范围、规则状态和场景运行情况</p>
       </div>
 
-      {/* 顶部统计（随筛选变化） */}
-      <div className="flex items-center gap-4">
-        <StatChip label="场景总数" value={stats.total} />
-        <StatChip label="正常运行" value={stats.normal} tone="green" />
-        <StatChip label="部分受影响" value={stats.affected} tone="yellow" />
-        <StatChip label="暂不可监测" value={stats.unmonitorable} tone="red" />
-        <StatChip label="待核准" value={stats.pendingRule} tone="orange" />
-        <div className="ml-auto flex items-center gap-2 text-xs text-gray-500">
-          <span>统计范围</span>
-          <select
-            className="border rounded px-2 py-1"
-            value={timeRange}
-            onChange={e => setParam('timeRange', e.target.value)}
-          >
-            {TIME_RANGES.map(r => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-        </div>
+      {/* 顶部概况：一条紧凑概况，不堆积大量卡片 */}
+      <div className="bg-white rounded-lg border p-4 text-sm text-gray-700">
+        一期风险监测场景：<span className="font-bold">{summary.total}个</span>
+        ｜正式运行：<span className="font-bold text-green-700">{summary.formalRunning}个</span>
+        ｜待核准试算：<span className="font-bold text-yellow-700">{summary.pendingRule}个</span>
+        ｜未启用：<span className="font-bold text-gray-600">{summary.disabled}个</span>
+        ｜运行受影响：<span className="font-bold text-orange-700">{summary.affectedCount}个</span>
+        <p className="text-[10px] text-gray-400 mt-1">
+          规则状态说明判断依据是否正式生效；运行状态说明当前数据和计算是否足以完成监测。“运行受影响”可能与规则状态交叉，不应与前述数量简单相加。
+        </p>
       </div>
 
-      {/* 受影响提示 */}
-      {affectedCount > 0 && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-2 text-sm text-yellow-800">
-          提示：当前有 {stats.affected} 个场景部分受影响、{stats.unmonitorable} 个场景暂不可监测，
-          相关结果可能不完整。
-          <Link href="/data-operations" className="underline ml-2">查看数据运行监测</Link>
-        </div>
+      {/* 顶部运行提示 */}
+      {summary.unmonitorable > 0 ? (
+        <StatusBanner
+          text={`当前有${summary.unmonitorable}个场景暂不可监测、${summary.partial}个场景部分受影响，本期相关正式结果可能尚未形成，不能据此判断未发现异常。`}
+          tone="danger"
+          href="/data-operations"
+          linkText="查看数据问题"
+        />
+      ) : affectedCount > 0 ? (
+        <StatusBanner
+          text={`当前有${summary.partial}个场景部分受影响，部分比较分析或结果可能不完整。`}
+          tone="warning"
+          href="/scenarios?operationStatus=部分受影响"
+          linkText="查看受影响场景"
+        />
+      ) : (
+        <StatusBanner text={`当前${summary.total}个场景运行状态均正常。`} tone="ok" />
       )}
 
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center gap-2 text-xs flex-wrap">
-            <label className="text-gray-500">风险域</label>
-            <select
-              className="border rounded px-2 py-1"
-              value={params.riskDomain ?? ''}
-              onChange={e => setParam('riskDomain', e.target.value || null)}
-            >
-              <option value="">全部</option>
-              {RISK_DOMAINS.map(d => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
-            <label className="text-gray-500">运行情况</label>
-            <select
-              className="border rounded px-2 py-1"
-              value={params.operationStatus ?? ''}
-              onChange={e => setParam('operationStatus', e.target.value || null)}
-            >
-              <option value="">全部</option>
-              {RUN_STATUSES.map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-            <label className="text-gray-500">规则状态</label>
-            <select
-              className="border rounded px-2 py-1"
-              value={params.ruleStatus ?? ''}
-              onChange={e => setParam('ruleStatus', e.target.value || null)}
-            >
-              <option value="">全部</option>
-              {RULE_STATUSES.map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-            <label className="text-gray-500 ml-2">排序</label>
-            <select
-              className="border rounded px-2 py-1"
-              value={params.sort ?? 'priority'}
-              onChange={e => setParam('sort', e.target.value)}
-            >
-              {SCENARIO_SORTS.map(s => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-            <div className="ml-auto flex items-center gap-1">
-              <label className="text-gray-500">搜索</label>
-              <input
-                className="border rounded px-2 py-1 text-xs w-44"
-                placeholder="场景名称或编号"
-                defaultValue={params.keyword ?? ''}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') setParam('keyword', (e.target as HTMLInputElement).value || null)
-                }}
-              />
+      {/* 风险域快捷入口 */}
+      <div className="flex items-center gap-1.5 flex-wrap text-sm">
+        {DOMAIN_TABS.map(t => (
+          <button
+            key={t.value}
+            onClick={() => setParam('riskDomain', t.value || null)}
+            className={`px-3 py-1.5 rounded border ${(params.riskDomain ?? '') === t.value ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+        <span className="text-xs text-gray-400 ml-2">风险域是现有正式场景体系，不新增其他分类层级。</span>
+      </div>
+
+      <div className="bg-white rounded-lg border p-3 space-y-3">
+        {/* 查询条件 */}
+        <div className="flex items-center gap-2 text-xs flex-wrap">
+          <label className="text-gray-500">业务分类</label>
+          <select
+            className="border rounded px-2 py-1"
+            value={category ?? ''}
+            onChange={e => setParam('category', e.target.value || null)}
+          >
+            <option value="">全部</option>
+            {RISK_CATEGORIES.map(c => (
+              <option key={c.key} value={c.label}>{c.label}</option>
+            ))}
+          </select>
+          <label className="text-gray-500">规则状态</label>
+          <select
+            className="border rounded px-2 py-1"
+            value={params.ruleStatus ?? ''}
+            onChange={e => setParam('ruleStatus', e.target.value || null)}
+          >
+            <option value="">全部</option>
+            {RULE_STATUSES.map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          <label className="text-gray-500">运行状态</label>
+          <select
+            className="border rounded px-2 py-1"
+            value={params.operationStatus ?? ''}
+            onChange={e => setParam('operationStatus', e.target.value || null)}
+          >
+            <option value="">全部</option>
+            {RUN_STATUSES.map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          <label className="text-gray-500">关键词</label>
+          <input
+            className="border rounded px-2 py-1 text-xs w-44"
+            placeholder="场景编号、名称或监测对象"
+            defaultValue={params.keyword ?? ''}
+            onKeyDown={e => {
+              if (e.key === 'Enter') setParam('keyword', (e.target as HTMLInputElement).value || null)
+            }}
+          />
+          <button
+            className="border rounded px-2 py-1 hover:bg-gray-100"
+            onClick={() => {
+              const input = document.querySelector<HTMLInputElement>('input[placeholder="场景编号、名称或监测对象"]')
+              setParam('keyword', input?.value || null)
+            }}
+          >
+            查询
+          </button>
+        </div>
+
+        {/* 已选条件标签 */}
+        {activeFilterTags.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap text-xs">
+            <span className="text-gray-500">已选：</span>
+            {activeFilterTags.map(t => (
+              <span key={t.key} className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 text-blue-800 rounded px-2 py-0.5">
+                {t.label}
+                <button onClick={() => setParam(t.key, null)} className="hover:text-blue-500">×</button>
+              </span>
+            ))}
+            {activeFilterTags.length > 1 && (
               <button
-                className="border rounded px-2 py-1 hover:bg-gray-100"
                 onClick={() => {
-                  const input = document.querySelector<HTMLInputElement>('input[placeholder="场景名称或编号"]')
-                  setParam('keyword', input?.value || null)
+                  const next = new URLSearchParams(searchParams)
+                  for (const t of activeFilterTags) next.delete(t.key)
+                  const s = next.toString()
+                  router.replace(`/scenarios${s ? `?${s}` : ''}`, { scroll: false })
                 }}
+                className="text-blue-600 hover:underline"
               >
-                查询
+                清除全部
               </button>
-            </div>
+            )}
           </div>
-        </CardHeader>
-        <CardContent>
-          {sorted.length === 0 ? (
-            <p className="text-sm text-gray-500 py-6 text-center">当前筛选范围内暂无风险监测场景。</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[260px]">场景</TableHead>
-                  <TableHead>风险域</TableHead>
-                  <TableHead>监测对象</TableHead>
-                  <TableHead>规则状态</TableHead>
-                  <TableHead>运行情况</TableHead>
-                  <TableHead className="text-right">正式结果</TableHead>
-                  <TableHead className="text-right">试算结果</TableHead>
-                  <TableHead className="text-right">在办线索</TableHead>
-                  <TableHead className="text-right">数据更新至</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sorted.map(s => {
-                  const counts = scenarioCounts.get(s.id)
-                  const pending = s.ruleStatus === '待核准'
-                  return (
-                    <TableRow key={s.id} className="group">
-                      <TableCell>
-                        <Link
-                          href={`/scenarios/${s.id}`}
-                          className="text-sm font-medium text-blue-700 hover:underline inline-flex items-center gap-1"
-                        >
-                          {s.name} <ChevronRight className="h-3 w-3" />
-                        </Link>
-                        <div className="text-[10px] text-gray-400">{s.id}</div>
-                      </TableCell>
-                      <TableCell className="text-xs text-gray-600">{s.riskDomain}</TableCell>
-                      <TableCell className="text-xs text-gray-600">{s.monitorTarget}</TableCell>
-                      <TableCell>
-                        <Badge className={`text-[10px] ${ruleStatusColors[s.ruleStatus]}`}>{s.ruleStatus}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        {(s.runStatus === '部分受影响' || s.runStatus === '暂不可监测') ? (
-                          <Link
-                            href={`/data-operations?scenarioId=${s.id}`}
-                            className={`inline-flex items-center gap-0.5 text-[10px] px-2 py-0.5 rounded hover:opacity-80 ${runStatusColors[s.runStatus]}`}
-                          >
-                            {s.runStatus}
-                            <ArrowRight className="h-2.5 w-2.5" />
-                          </Link>
-                        ) : (
-                          <Badge className={`text-[10px] ${runStatusColors[s.runStatus]}`}>{s.runStatus}</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {pending ? (
-                          <span className="text-xs text-gray-300">—</span>
-                        ) : (
-                          <Link
-                            href={`/monitoring-results${buildListQuery({ resultType: 'formal', scenarioId: s.id })}`}
-                            className="text-sm font-medium text-blue-600 hover:underline"
-                          >
-                            {counts?.formal ?? 0}
-                          </Link>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {counts && counts.trial > 0 ? (
-                          <Link
-                            href={`/monitoring-results${buildListQuery({ resultType: 'trial', scenarioId: s.id })}`}
-                            className="text-sm font-medium text-purple-600 hover:underline"
-                          >
-                            {counts.trial}
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-gray-300">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {!pending && counts && counts.activeClues > 0 ? (
-                          <Link
-                            href={`/clues${buildListQuery({ scenarioId: s.id, tab: 'active' })}`}
-                            className="text-sm font-medium text-orange-600 hover:underline"
-                          >
-                            {counts.activeClues}
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-gray-300">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-gray-400 text-right">
-                        {s.dataUpdateTime.slice(11, 16)}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-          <p className="text-xs text-gray-400 mt-2">
-            共 {sorted.length} 项，按{sorted.length > 0 ? '查看优先顺序' : '—'}排列；排序用于安排查看顺序，不代表风险排名。
-          </p>
-        </CardContent>
-      </Card>
+        )}
+      </div>
+
+      <div className="rounded-md border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[240px]">风险场景</TableHead>
+              <TableHead>规则状态</TableHead>
+              <TableHead>运行状态</TableHead>
+              <TableHead>近期监测情况</TableHead>
+              <TableHead>当前影响或办理情况</TableHead>
+              <TableHead className="text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center text-sm text-gray-500 py-8">
+                  当前条件下未找到相关风险监测场景。
+                  <button onClick={() => router.replace('/scenarios', { scroll: false })} className="text-blue-600 hover:underline ml-2">
+                    清除条件
+                  </button>
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.map(r => (
+              <TableRow key={r.scenario.id} className="align-top">
+                <TableCell>
+                  <Link href={detailHrefWithContext('/scenarios', r.scenario.id, 'scenarios', searchParams)} className="text-sm font-medium text-blue-700 hover:underline block">
+                    {r.scenario.id} {r.scenario.name}
+                  </Link>
+                  <div className="text-[10px] text-gray-400 mt-0.5">监测对象：{r.scenario.monitorTarget}</div>
+                </TableCell>
+                <TableCell>
+                  <Badge className={`text-[10px] ${ruleStatusColors[r.ruleStatus]}`}>{r.ruleStatus}</Badge>
+                  <div className="text-[10px] text-gray-400 mt-0.5">{ruleStatusNote(r)}</div>
+                </TableCell>
+                <TableCell>
+                  {r.runStatus === '部分受影响' || r.runStatus === '暂不可监测' ? (
+                    <Link
+                      href={`/data-operations?scenarioId=${r.scenario.id}`}
+                      className={`inline-flex items-center gap-0.5 text-[10px] px-2 py-0.5 rounded hover:opacity-80 ${runStatusColors[r.runStatus]}`}
+                    >
+                      {r.runStatus}
+                    </Link>
+                  ) : (
+                    <Badge className={`text-[10px] ${runStatusColors[r.runStatus]}`}>{r.runStatus}</Badge>
+                  )}
+                  <div className="text-[10px] text-gray-400 mt-0.5">最近运行：{r.scenario.dataUpdateTime.slice(5, 16).replace('T', ' ')}</div>
+                </TableCell>
+                <TableCell className="text-xs whitespace-pre-line">
+                  {monitoringSummary(r)}
+                </TableCell>
+                <TableCell className="text-xs text-gray-600 max-w-[180px]">{r.currentImpact}</TableCell>
+                <TableCell className="text-right">
+                  <Link href={r.primaryAction.href} className="text-xs text-blue-600 hover:underline whitespace-nowrap">
+                    {r.primaryAction.label} →
+                  </Link>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <p className="text-xs text-gray-400 px-4 py-2">
+          共 {rows.length} 项。排序用于让用户优先看到运行问题和正在发生监测发现的场景，不代表风险高低排名。正式与试算数字分开统计。
+        </p>
+      </div>
     </div>
   )
 }
 
-function StatChip({ label, value, tone = 'default' }: { label: string; value: number; tone?: 'default' | 'green' | 'yellow' | 'red' | 'orange' }) {
-  const tones: Record<string, string> = {
-    default: 'text-gray-900',
-    green: 'text-green-700',
-    yellow: 'text-yellow-600',
-    red: 'text-red-600',
-    orange: 'text-orange-600',
+function ruleStatusNote(r: ReturnType<typeof getScenarioDirectoryRows>[number]): string {
+  if (r.ruleStatus === '已生效') return '正式规则'
+  if (r.ruleStatus === '待核准') return '仅进行试算，不生成正式异常行为线索'
+  return '尚未进入正式监测或试算'
+}
+
+function monitoringSummary(r: ReturnType<typeof getScenarioDirectoryRows>[number]): string {
+  if (r.ruleStatus === '未启用') return '尚未运行'
+  if (r.runStatus === '暂不可监测') return '本期正式结果尚未形成'
+  if (r.ruleStatus === '待核准') {
+    return r.trialCount > 0
+      ? `试算结果：${r.trialCount}条\n其中试算命中：${r.trialHitCount}条`
+      : '暂无试算结果'
   }
-  return (
-    <div className="bg-white rounded-lg border p-3 text-center min-w-[80px]">
-      <div className={`text-2xl font-bold ${tones[tone]}`}>{value}</div>
-      <div className="text-[10px] text-gray-500">{label}</div>
-    </div>
-  )
+  if (r.hasFormalResults) {
+    return `正式结果：${r.formalCount}条\n达到线索条件：${r.clueConditionCount}条`
+  }
+  return '本期暂无正式结果'
 }

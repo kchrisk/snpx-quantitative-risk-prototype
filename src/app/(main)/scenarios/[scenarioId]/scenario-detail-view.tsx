@@ -87,10 +87,13 @@ export function ScenarioDetailView() {
   const candidateRules = useMemo(() => getCandidateRules(scenarioId), [scenarioId])
   const comparisonRefs = useMemo(() => getComparisonRefs(scenarioId), [scenarioId])
 
+  const backHref = listParams.from === 'dashboard' ? '/dashboard' : '/scenarios'
+  const backSource = listParams.from === 'dashboard' ? '风险监测驾驶舱' : '风险场景目录'
+
   if (!scenario || !detail) {
     return (
       <div className="p-6">
-        <ContextBackLink href="/scenarios" source="风险监测场景列表" />
+        <ContextBackLink href={backHref} source={backSource} backParams={listParams} />
         <div className="mt-6 bg-white rounded-lg border p-8 text-center text-sm text-gray-500">
           未找到该风险监测场景（{scenarioId}）。
         </div>
@@ -107,7 +110,7 @@ export function ScenarioDetailView() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <ContextBackLink href="/scenarios" source="风险监测场景列表" backParams={listParams} />
+        <ContextBackLink href={backHref} source={backSource} backParams={listParams} />
       </div>
 
       {/* 顶部状态区（长页面滚动时保持可用） */}
