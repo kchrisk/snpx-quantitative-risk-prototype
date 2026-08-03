@@ -81,13 +81,11 @@ export function MonitoringResultsView() {
   )
 
   const switchTab = (mode: 'formal' | 'trial') => {
-    if (mode === 'trial') {
-      const next = removeParams(searchParams, ['judgement', 'destination', 'dataStatus', 'riskDomain', 'entityId', 'view'])
-      router.replace(`/monitoring-results?${next.replace(/^\?/, '')}&resultType=trial`, { scroll: false })
-    } else {
-      const next = removeParams(searchParams, ['judgement', 'destination', 'dataStatus', 'riskDomain', 'entityId', 'view'])
-      router.replace(`/monitoring-results?${next.replace(/^\?/, '')}&resultType=formal`, { scroll: false })
-    }
+    // 先清掉旧 resultType，再唯一写入本次选择，避免 URL 上 resultType 反复追加
+    const next = removeParams(searchParams, ['judgement', 'destination', 'dataStatus', 'riskDomain', 'entityId', 'view', 'resultType'])
+    const search = new URLSearchParams(next.replace(/^\?/, ''))
+    search.set('resultType', mode)
+    router.replace(`/monitoring-results?${search.toString()}`, { scroll: false })
   }
 
   const baseFilter = useMemo(() => {
